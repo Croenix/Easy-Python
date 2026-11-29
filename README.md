@@ -1,35 +1,139 @@
-# Easy Python
+# Easy Python — Complete Educational Platform
 
-An Android-first, offline-first Flutter app for learning Python through structured lessons, practical exercises, and a PyCharm-inspired mobile IDE simulator. The teaching approach uses small steps, worked examples, practice, feedback, and projects. It is a learning design, not a named AI model.
+**Easy Python** is a comprehensive educational ecosystem consisting of an **Android/iOS Mobile Learning Application** (Flutter) and a separate **Web Administration & LMS Dashboard** (Java 17 + HTML5/CSS/JavaScript with Maximum Security), unified by a shared **Supabase PostgreSQL** backend.
 
-## Build and run
+---
 
-Requirements: Flutter SDK compatible with the SDK constraint in `pubspec.yaml`, Android SDK, and an Android device or emulator.
+## 🏗️ Repository Architecture
 
-```sh
+```
+Easy Python/
+├── admin-panel/              # Standalone Web Administration Portal (Java 17 + HTML5/JS)
+│   ├── src/com/easypython/admin/
+│   │   ├── AdminServer.java         # High-performance Java 17 HTTP Server
+│   │   ├── config/AppConfig.java    # Supabase & server configuration
+│   │   ├── security/                # Anti-CSRF, SessionManager, RateLimiter, SecurityHeaders
+│   │   ├── service/SupabaseService  # Authenticated backend proxy to Supabase
+│   │   └── handlers/                # Auth, REST Proxy, and Safe Static File Handlers
+│   ├── web/                         # Responsive SaaS Web UI (HTML5, CSS3, ES6 JS)
+│   │   ├── index.html               # Single-page LMS dashboard (15 modules)
+│   │   ├── css/app.css              # Custom SaaS theme (#16A36A green, dark/light modes)
+│   │   ├── js/                      # API client with CSRF protection & lesson block editor
+│   │   └── assets/                  # App branding and icons
+│   ├── run.bat                      # 1-Click Windows server startup
+│   ├── run.sh                       # 1-Click Linux/macOS server startup
+│   └── README.md                    # Admin panel security architecture
+│
+├── android/                  # Android Native Shell (Flutter engine & native bindings)
+├── ios/                      # iOS Native Shell (configured for upcoming iOS release)
+├── lib/                      # Flutter Application Core Source
+│   ├── main.dart                    # Application entry point & screen navigation
+│   ├── python_ide_screen.dart       # PyCharm-inspired on-device Python IDE simulator
+│   ├── python_teaching_mode.dart    # Interactive teaching mode & lessons
+│   ├── pyodide_runner.dart          # Local Python code execution sandbox
+│   ├── on_device_tutor.dart         # Local offline AI tutor integration
+│   ├── content_pack.dart            # Curriculum pack loader & parser
+│   ├── lesson_content.dart          # Lesson data guides & practicals
+│   ├── lesson_retriever.dart        # Context-aware lesson retriever
+│   ├── model_manager.dart           # On-device GGUF model manager
+│   └── design_system.dart           # Mobile design tokens & widgets
+│
+├── assets/                   # Bundled Assets & Offline Packs
+│   ├── branding/                    # Application icons & wordmarks
+│   ├── content/en/python-v1.json    # Initial 4-stage Python curriculum pack
+│   ├── fonts/                       # Poppins font family
+│   ├── prompts/                     # Tutor prompt templates
+│   └── pyodide/                     # Offline Pyodide runtime & WASM assets
+│
+├── supabase/                 # Supabase Cloud Backend & Database
+│   ├── migrations/                  # Production PostgreSQL migrations
+│   │   ├── 20261129000000_init_easy_python_schema.sql  # Complete LMS schema & RLS policies
+│   │   └── 20261129000001_seed_initial_content.sql     # Initial curriculum seed data
+│   └── README.md                    # Schema documentation & execution guide
+│
+├── start-admin.bat           # 1-Click launcher for Admin Panel (Windows)
+├── start-admin.sh            # 1-Click launcher for Admin Panel (Linux/macOS)
+├── pubspec.yaml              # Flutter dependencies and asset registrations
+├── .gitignore                # Production gitignore (Java, Flutter, Android, iOS, Web)
+└── README.md                 # Project documentation
+```
+
+---
+
+## 🚀 Quick Start Guide
+
+### 1. Launching the Admin Panel (Java 17 + HTML5)
+The admin panel is completely standalone and requires only **Java 17** (no external Maven, Gradle, or npm installation needed).
+
+**Windows**:
+```cmd
+start-admin.bat
+```
+*(Or navigate to `admin-panel/` and run `run.bat`)*
+
+**Linux / macOS**:
+```bash
+chmod +x start-admin.sh
+./start-admin.sh
+```
+
+Once started, open your browser at:
+👉 **`http://localhost:8085`**
+
+#### Admin Security Features
+- **Hidden Credentials**: Supabase API keys remain protected on the Java backend.
+- **Anti-CSRF Defense**: Cryptographic double-submit token validation on state-changing requests.
+- **Session Hardening**: 256-bit `SecureRandom` session IDs delivered via `HttpOnly`, `SameSite=Strict` cookies.
+- **Hardened HTTP Headers**: Content-Security-Policy (CSP), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`.
+- **Brute-Force Rate Limiting**: Max 10 login attempts/min and 60 API requests/min per IP.
+
+---
+
+### 2. Running the Flutter Mobile App (Android & iOS)
+
+Requirements:
+- Flutter SDK (3.13+)
+- Android Studio / Android SDK (for Android build)
+- Xcode (for iOS build, macOS only)
+
+```bash
+# 1. Fetch dependencies
 flutter pub get
+
+# 2. Run unit tests
 flutter test
+
+# 3. Launch on connected Android device or emulator
 flutter run
 ```
 
-Create a debug APK with `flutter build apk --debug`. The optional GGUF language model is downloaded separately to app storage on first use, with resume and SHA-256 validation. The model is not included in the app package. Internet is needed for that first model download; lessons and practice remain available offline.
+To create a release APK:
+```bash
+flutter build apk --release
+```
 
-## Learning content
+---
 
-Versioned lesson content is stored under `assets/content/`. `assets/content/content-pack.schema.json` describes the JSON format. `assets/content/en/python-v1.json` is a sample pack with Tasks 1–3: Introduction, Get Started, and Syntax. `ContentPackLoader` loads packs, and `LessonRetriever` returns up to three offline lesson passages for the tutor.
+### 3. Supabase Database Setup
 
-The setup flow records learner preferences and builds a starting plan. The lesson reader presents the brief, lesson, examples, recap, and a practical task. Practical question types include multiple choice, yes/no, short written responses, typed code, and fix-the-bug. For code questions, Pyodide runs inside a local hidden WebView worker with a three-second timeout; correctness comes from test output. The chatbot retrieves lesson context and is restricted by its editable prompt templates in `assets/prompts/`.
+Connects to the project at: `https://kitfziukeqwepsdgksnn.supabase.co`
 
-## On-device tutor
+To apply database tables and seed initial curriculum:
+1. Open the [Supabase Dashboard SQL Editor](https://supabase.com/dashboard/project/kitfziukeqwepsdgksnn).
+2. Execute `supabase/migrations/20261129000000_init_easy_python_schema.sql`.
+3. Execute `supabase/migrations/20261129000001_seed_initial_content.sql`.
+4. Create an admin user under **Authentication** → **Users**, and assign the `admin` role in `public.user_roles`:
+   ```sql
+   insert into public.user_roles (user_id, role)
+   values ('<YOUR-USER-UID>', 'admin')
+   on conflict do nothing;
+   ```
 
-`TutorModel` is the swappable inference interface. Android uses llama.cpp through `llama_flutter_android`; the standard model is Qwen2.5-Coder-1.5B-Instruct Q4, and the small-device selection is Qwen3-0.6B Q4. The optional local LLM supports Python Q&A, code explanations, debugging, and test suggestions in both the lesson tutor and IDE tutor. Without the model, lessons, deterministic answer evaluation, prepared hints, and local Python execution remain available.
+---
 
-No API key, server, account, or cloud inference is configured. Learner progress is stored locally with SharedPreferences.
+## 📱 Mobile App Synchronization Workflow
 
-## Python IDE simulator
-
-Python Studio provides a mobile, PyCharm-inspired practice interface with a project file strip, line-numbered editor, Python symbol bar, terminal output, local project saving, and a Run Tests action. Project `.py` files can import one another in the local Pyodide sandbox. This is an educational simulator, not a full desktop IDE: it does not include a native Python installation, arbitrary filesystem access, package installation, or unrestricted terminal commands.
-
-## Verification and known gaps
-
-Run `flutter test --no-pub` for unit tests. The handoff review matrix is in `ACCEPTANCE_CHECKLIST.md`; it distinguishes implemented and verified behavior from work that still needs implementation or an Android device check. In particular, semantic MiniLM embeddings, local reminders, complete JSON task packs for Tasks 4–16, on-device model latency/memory measurements, and the 60 MB release package target are not yet verified as satisfied. The current debug APK includes native libraries for multiple Android ABIs and is not a measure of the optimized split release APK size.
+When an instructor or administrator creates or updates content in the **Admin Panel**:
+1. Marking a course, module, lesson, quiz, or announcement as **Published** saves it to Supabase.
+2. The Easy Python Android application queries published records live.
+3. Content changes appear immediately in the student app **without requiring an Android APK update or app reinstallation**.

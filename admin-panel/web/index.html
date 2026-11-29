@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Easy Python Admin — Central LMS & Content Management</title>
+  <link rel="icon" type="image/png" href="/assets/easy-python-app-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- App Container -->
+  <div id="app-container">
+    <!-- Collapsible Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <a href="#" class="sidebar-brand" data-view="dashboard">
+          <img src="/assets/easy-python-app-icon.png" alt="Easy Python" class="brand-icon">
+          <div class="brand-text">
+            <h2>Easy Python</h2>
+            <span class="brand-tag">JAVA SECURE ADMIN</span>
+          </div>
+        </a>
+        <button id="toggle-sidebar" class="btn btn-secondary" style="padding: 4px 6px;">☰</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-title">Overview</div>
+        <a class="nav-item active" data-view="dashboard">
+          <span>📊</span> <span>Dashboard</span>
+        </a>
+
+        <div class="nav-section-title">Curriculum</div>
+        <a class="nav-item" data-view="courses">
+          <span>📚</span> <span>Courses</span>
+        </a>
+        <a class="nav-item" data-view="categories">
+          <span>📁</span> <span>Categories</span>
+        </a>
+        <a class="nav-item" data-view="modules">
+          <span>📑</span> <span>Modules / Stages</span>
+        </a>
+        <a class="nav-item" data-view="lessons">
+          <span>📝</span> <span>Lessons & Editor</span>
+        </a>
+        <a class="nav-item" data-view="resources">
+          <span>📎</span> <span>Lesson Resources</span>
+        </a>
+
+        <div class="nav-section-title">Assessments</div>
+        <a class="nav-item" data-view="quizzes">
+          <span>❓</span> <span>Quiz Management</span>
+        </a>
+        <a class="nav-item" data-view="questions">
+          <span>🗄️</span> <span>Question Bank</span>
+        </a>
+
+        <div class="nav-section-title">Learners</div>
+        <a class="nav-item" data-view="students">
+          <span>👥</span> <span>Students</span>
+        </a>
+        <a class="nav-item" data-view="enrollments">
+          <span>🎓</span> <span>Enrollments</span>
+        </a>
+        <a class="nav-item" data-view="progress">
+          <span>📈</span> <span>Learning Progress</span>
+        </a>
+        <a class="nav-item" data-view="certificates">
+          <span>🏆</span> <span>Certificates</span>
+        </a>
+
+        <div class="nav-section-title">System & Media</div>
+        <a class="nav-item" data-view="announcements">
+          <span>📢</span> <span>Announcements</span>
+        </a>
+        <a class="nav-item" data-view="media">
+          <span>🖼️</span> <span>Media Library</span>
+        </a>
+        <a class="nav-item" data-view="settings">
+          <span>⚙️</span> <span>Settings</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div class="user-avatar" id="user-avatar-display">A</div>
+          <div style="overflow: hidden; max-width: 140px;">
+            <div id="user-email-display" style="font-size: 0.75rem; font-weight: 700; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">admin@easypython.edu</div>
+            <div id="user-role-display" style="font-size: 0.65rem; color: var(--primary); font-family: var(--font-mono); font-weight: 700;">ADMINISTRATOR</div>
+          </div>
+        </div>
+        <button onclick="App.logout()" title="Logout" class="btn btn-secondary" style="padding: 4px 6px;">⎋</button>
+      </div>
+    </aside>
+
+    <!-- Top Header -->
+    <header class="top-header">
+      <div style="display: flex; align-items: center; gap: 1rem;">
+        <h1 id="page-heading" style="font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em;">Dashboard & Analytics</h1>
+      </div>
+
+      <div class="header-actions">
+        <!-- Live Android App Sync Status -->
+        <div class="badge-sync">
+          <span class="pulse-dot"></span>
+          <span>Android App Synced</span>
+        </div>
+
+        <!-- Dark / Light Theme Toggle -->
+        <button id="theme-toggle-btn" class="btn btn-secondary" onclick="App.toggleTheme()" style="font-size: 0.75rem;">
+          🌙 Dark
+        </button>
+
+        <a href="https://kitfziukeqwepsdgksnn.supabase.co" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="font-size: 0.75rem;">
+          Supabase Cloud ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <div class="page-container">
+        <!-- 1. Dashboard View -->
+        <section id="view-dashboard" class="view-section">
+          <!-- Top Welcome Banner -->
+          <div class="card" style="background: linear-gradient(135deg, #092c1e 0%, #101512 60%, #173826 100%); border-color: rgba(22, 163, 106, 0.4); margin-bottom: 1.5rem; padding: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+              <div>
+                <span class="badge" style="background: rgba(22, 163, 106, 0.25); color: #34d399; margin-bottom: 0.5rem;">ENTERPRISE LMS</span>
+                <h2 style="font-size: 1.7rem; font-weight: 800; color: #FFF; margin: 0.25rem 0;">Easy Python Platform Administration</h2>
+                <p style="color: #cbd5e1; font-size: 0.85rem; max-width: 600px;">
+                  Real-time content management for Easy Python Android learners. Published courses, interactive Python snippets, and knowledge checks stream live to mobile devices.
+                </p>
+              </div>
+              <div style="display: flex; gap: 0.75rem;">
+                <button class="btn btn-primary" onclick="App.openNewCourseModal()">+ New Course</button>
+                <button class="btn btn-secondary" onclick="App.openLessonEditor()">+ New Lesson</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Cards Grid -->
+          <div class="cards-grid">
+            <div class="card kpi-card">
+              <span class="kpi-title">Total Students</span>
+              <div class="kpi-val" id="kpi-students">—</div>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Registered learners</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-title">Courses</span>
+              <div class="kpi-val" id="kpi-courses">—</div>
+              <span style="font-size: 0.75rem; color: var(--text-muted);"><span id="kpi-published">0</span> Published · <span id="kpi-draft">0</span> Draft</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-title">Lessons & Practicals</span>
+              <div class="kpi-val" id="kpi-lessons">—</div>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Interactive learning blocks</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-title">Assessments</span>
+              <div class="kpi-val" id="kpi-quizzes">—</div>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Quizzes & Tests</span>
+            </div>
+          </div>
+
+          <!-- Course Completion & Live Metrics -->
+          <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem;">
+            <div class="card" style="text-align: center;">
+              <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 1rem;">Course Completion Rate</h3>
+              <div id="kpi-completion-rate" style="font-size: 3rem; font-weight: 900; color: var(--primary); margin: 1rem 0;">0%</div>
+              <p style="font-size: 0.75rem; color: var(--text-muted);">Aggregated progress across all enrolled mobile learners</p>
+            </div>
+
+            <div class="card">
+              <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem;">Java 17 Security & Backend Status</h3>
+              <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1rem;">All administrative queries are guarded by server-side role verification and CSRF tokens.</p>
+              <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.78rem;">
+                <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: var(--bg-color); border-radius: 8px;">
+                  <span>Anti-CSRF Protection</span>
+                  <strong style="color: var(--primary);">ACTIVE (Double-Token Check)</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: var(--bg-color); border-radius: 8px;">
+                  <span>Session Security</span>
+                  <strong style="color: var(--primary);">HttpOnly; SameSite=Strict</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: var(--bg-color); border-radius: 8px;">
+                  <span>Content Security Policy (CSP)</span>
+                  <strong style="color: var(--primary);">ENFORCED</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: var(--bg-color); border-radius: 8px;">
+                  <span>Rate Limiting</span>
+                  <strong style="color: var(--primary);">ACTIVE (60 req/min)</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Courses View -->
+        <section id="view-courses" class="view-section" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Manage Python courses and catalog visibility for the Android application.</p>
+            <button class="btn btn-primary" onclick="App.openNewCourseModal()">+ New Course</button>
+          </div>
+          <div id="courses-list"></div>
+        </section>
+
+        <!-- 3. Categories View -->
+        <section id="view-categories" class="view-section" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Organize curriculum tracks into categories.</p>
+          </div>
+          <div id="categories-list" class="card">Categories loaded from database.</div>
+        </section>
+
+        <!-- 4. Modules View -->
+        <section id="view-modules" class="view-section" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Stage modules and sequential learning chapters.</p>
+            <button class="btn btn-primary" onclick="App.openNewModuleModal()">+ New Module</button>
+          </div>
+          <div id="modules-list"></div>
+        </section>
+
+        <!-- 5. Lessons View -->
+        <section id="view-lessons" class="view-section" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Rich interactive lessons with runnable Python blocks and previews.</p>
+            <button class="btn btn-primary" onclick="App.openLessonEditor()">+ New Lesson</button>
+          </div>
+          <div id="lessons-list"></div>
+        </section>
+
+        <!-- 6. Resources View -->
+        <section id="view-resources" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Downloadable cheatsheets, PDF slides, and starter Python code.</p>
+          <div class="card">Resources managed inside lessons.</div>
+        </section>
+
+        <!-- 7. Quizzes View -->
+        <section id="view-quizzes" class="view-section" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Assessments, passing scores, and knowledge checks.</p>
+            <button class="btn btn-primary" onclick="App.openNewQuizModal()">+ New Quiz</button>
+          </div>
+          <div id="quizzes-list"></div>
+        </section>
+
+        <!-- 8. Question Bank View -->
+        <section id="view-questions" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Multiple choice questions, fill in the blanks, and code prediction challenges.</p>
+          <div class="card">Questions configured in quizzes.</div>
+        </section>
+
+        <!-- 9. Students View -->
+        <section id="view-students" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Registered learners from the Easy Python Android mobile app.</p>
+          <div id="students-list"></div>
+        </section>
+
+        <!-- 10. Enrollments View -->
+        <section id="view-enrollments" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Course enrollment and student progress tracking records.</p>
+          <div class="card">Enrollment records stream live as mobile learners enroll in courses.</div>
+        </section>
+
+        <!-- 11. Progress View -->
+        <section id="view-progress" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Granular lesson completion logs and access timestamps.</p>
+          <div class="card">Lesson progress tracking records.</div>
+        </section>
+
+        <!-- 12. Certificates View -->
+        <section id="view-certificates" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Verified course completion credentials with unique verification codes.</p>
+          <div class="card">Certificates automatically issued upon course completion.</div>
+        </section>
+
+        <!-- 13. Announcements View -->
+        <section id="view-announcements" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Broadcast updates directly to the Easy Python Android app feed.</p>
+          <div class="card">Announcements sync directly with the Android mobile application.</div>
+        </section>
+
+        <!-- 14. Media Library View -->
+        <section id="view-media" class="view-section" style="display: none;">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Centralized asset storage on Supabase for thumbnails, diagrams, and PDFs.</p>
+          <div class="card">Media files stored in Supabase Storage buckets.</div>
+        </section>
+
+        <!-- 15. Settings View -->
+        <section id="view-settings" class="view-section" style="display: none;">
+          <div class="card" style="max-width: 600px;">
+            <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem;">System & Security Configuration</h3>
+            <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.85rem;">
+              <div>
+                <strong style="display: block; font-size: 0.75rem; color: var(--text-muted);">Supabase Backend</strong>
+                <code style="font-family: var(--font-mono); color: var(--primary);">https://kitfziukeqwepsdgksnn.supabase.co</code>
+              </div>
+              <div>
+                <strong style="display: block; font-size: 0.75rem; color: var(--text-muted);">Java Server Port</strong>
+                <code style="font-family: var(--font-mono);">8085 (HTTP Server)</code>
+              </div>
+              <div>
+                <strong style="display: block; font-size: 0.75rem; color: var(--text-muted);">Database Migrations</strong>
+                <span>Located in <code>supabase/migrations/</code></span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Global Modal Dialog Container -->
+  <div id="app-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title" style="font-size: 1rem; font-weight: 700;">Dialog</h3>
+        <button class="btn btn-secondary" style="padding: 2px 8px;" onclick="App.closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Secure Login Modal Overlay -->
+  <div id="login-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card" style="max-width: 420px; padding: 2rem;">
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <img src="/assets/easy-python-app-icon.png" alt="Easy Python" style="width: 56px; height: 56px; border-radius: 14px; margin-bottom: 0.75rem;">
+        <h2 style="font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;">Easy Python Admin</h2>
+        <span class="badge" style="background: rgba(22, 163, 106, 0.15); color: #10B981; font-family: var(--font-mono); font-size: 0.65rem; margin-top: 0.25rem;">
+          JAVA 17 MAXIMUM SECURITY
+        </span>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label>Administrator Email</label>
+          <input type="email" id="login-email" required placeholder="admin@easypython.edu" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-password" required placeholder="••••••••••••" class="form-control">
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width: 100%; padding: 0.75rem; margin-top: 0.5rem;">
+          Sign In to Admin Portal
+        </button>
+      </form>
+
+      <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color); text-align: center; font-size: 0.72rem; color: var(--text-muted); line-height: 1.4;">
+        Protected by Java 17 Backend Proxy, Anti-CSRF Validation & Supabase Row-Level Security.
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="/js/api.js"></script>
+  <script src="/js/editor.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

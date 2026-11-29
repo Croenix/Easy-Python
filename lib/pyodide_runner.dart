@@ -11,6 +11,8 @@ import 'answer_evaluator.dart';
 
 class _LocalPyodideServer {
   static _LocalPyodideServer? _instance;
+  static final Map<String, Uint8List> _assetCache = {};
+
   static Future<_LocalPyodideServer> get instance async =>
       _instance ??= await _LocalPyodideServer._start();
 
@@ -44,11 +46,15 @@ class _LocalPyodideServer {
         if (rawPath.startsWith('/')) rawPath = rawPath.substring(1);
         final assetPath = Uri.decodeComponent(rawPath);
 
-        final data = await rootBundle.load(assetPath);
-        final bytes = data.buffer.asUint8List(
-          data.offsetInBytes,
-          data.lengthInBytes,
-        );
+        Uint8List? bytes = _assetCache[assetPath];
+        if (bytes == null) {
+          final data = await rootBundle.load(assetPath);
+          bytes = data.buffer.asUint8List(
+            data.offsetInBytes,
+            data.lengthInBytes,
+          );
+          _assetCache[assetPath] = bytes;
+        }
 
         if (assetPath.endsWith('.html')) {
           response.headers.contentType = ContentType.html;
@@ -187,8 +193,14 @@ class PyodideRunnerState extends State<PyodideRunner> {
     ]);
     try {
       await _controller.runJavaScript('''
-        const args = JSON.parse(${jsonEncode(payload)});
-        window.runPython(args[0], args[1], args[2], args[3], args[4]);
+        (() => {
+          try {
+            const args = JSON.parse(${jsonEncode(payload)});
+            window.runPython(args[0], args[1], args[2], args[3], args[4]);
+          } catch (e) {
+            console.error('runPython error:', e);
+          }
+        })();
       ''');
       return await completer.future.timeout(
         timeout + const Duration(milliseconds: 500),
@@ -245,9 +257,12 @@ class PyodideRunnerState extends State<PyodideRunner> {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 1,
-    height: 1,
-    child: WebViewWidget(controller: _controller),
+  Widget build(BuildContext context) => Opacity(
+    opacity: 0.001,
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: WebViewWidget(controller: _controller),
+    ),
   );
 }
