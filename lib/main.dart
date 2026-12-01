@@ -1352,8 +1352,9 @@ class _MainShellState extends State<MainShell> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.alt_route_rounded),
-            label: 'Roadmap',
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
+            label: 'Syllabus',
           ),
           NavigationDestination(
             icon: Icon(Icons.code_rounded),
@@ -2403,7 +2404,14 @@ class PathScreen extends StatefulWidget {
   State<PathScreen> createState() => _PathScreenState();
 }
 
-class _PathScreenState extends State<PathScreen> {
+class _PathScreenState extends State<PathScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseAnimation;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedCategory = 'all';
+
   final Map<String, bool> _expanded = {
     'stage-1': true,
     'stage-2': false,
@@ -2414,7 +2422,22 @@ class _PathScreenState extends State<PathScreen> {
   @override
   void initState() {
     super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+    _pulseAnimation = CurvedAnimation(
+      parent: _pulseController,
+      curve: Curves.easeInOut,
+    );
     _autoExpandActiveStage();
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _autoExpandActiveStage() {
@@ -2438,245 +2461,482 @@ class _PathScreenState extends State<PathScreen> {
         ? allTasks[activeIndex]
         : null;
     final overallProgress = widget.learner.overallRoadmapProgress;
-    final finishDate = widget.learner.estimatedFinishDate;
-    final finishFormatted =
-        '${finishDate.year}-${finishDate.month.toString().padLeft(2, '0')}-${finishDate.day.toString().padLeft(2, '0')}';
+
+    // Filter stages based on selected category pill
+    final filteredStages = stages.where((s) {
+      if (_selectedCategory == 'all') return true;
+      return s.id == _selectedCategory;
+    }).toList();
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 40),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'PYTHON MASTERY ROADMAP',
-                      style: TextStyle(
-                        color: primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'From Fresher to Master',
-                      style: TextStyle(
-                        color: context.appText,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -.4,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Follow W3Schools sequence with deep, hands-on practice',
-                      style: TextStyle(color: context.appMuted, fontSize: 12.5),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: context.appSurface,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x160F2860),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.alt_route_rounded,
-                  color: primary,
-                  size: 26,
-                ),
-              ),
-            ],
-          ),
+          // Header
+          _buildHeader(context, allTasks.length),
+          const SizedBox(height: 14),
+
+          // Live Activity Widget (Apple / Dynamic Island style with pulse animation)
+          _buildLiveActivityCard(context, activeTask, activeIndex, allTasks.length, overallProgress),
           const SizedBox(height: 18),
 
-          // Top Overall Hero with Progress Ring & Continue Button
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF6B82FA),
-                  Color(0xFF566DE8),
-                  Color(0xFF755EF2),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x383955BD),
-                  blurRadius: 20,
-                  offset: Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    // Floating Circular Progress Ring
-                    Container(
-                      width: 62,
-                      height: 62,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x280E2463),
-                            blurRadius: 10,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CircularProgressIndicator(
-                            value: overallProgress,
-                            strokeWidth: 5.5,
-                            strokeCap: StrokeCap.round,
-                            color: success,
-                            backgroundColor: const Color(0xFFE9EDF8),
-                          ),
-                          Text(
-                            '${(overallProgress * 100).round()}%',
-                            style: const TextStyle(
-                              color: AppColors.ink,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .2),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Text(
-                              'OVERALL PROGRESS',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: .8,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            activeTask != null
-                                ? 'Next: ${activeTask.title}'
-                                : 'You are all caught up!',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${widget.learner.completed.length} of ${allTasks.length} topics mastered',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: .88),
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Pace: ${widget.learner.dailyTime}/day  ·  Est. finish: $finishFormatted',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .85),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    FilledButton.icon(
-                      onPressed: () => widget.onOpenLesson(activeIndex),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                      label: const Text('Continue learning'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: AppColors.ink,
-                        elevation: 3,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          Row(
-            children: [
-              const Expanded(child: _SectionLabel('4-Stage Journey')),
-              Text(
-                'Fresher to Master',
-                style: TextStyle(
-                  color: context.appMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
+          // Category Filter Pills (W3Schools Model Sections)
+          _buildCategoryPills(context, stages),
           const SizedBox(height: 12),
 
-          // The 4 Stage Cards
-          for (final stage in stages) _buildStageCard(context, stage, allTasks),
+          // Simple Search Bar
+          _buildSearchBar(context),
+          const SizedBox(height: 16),
+
+          // Topics or Search Results
+          if (_searchQuery.trim().isNotEmpty)
+            _buildSearchResults(context, allTasks)
+          else ...[
+            for (final stage in filteredStages)
+              _buildW3StageSection(context, stage, allTasks),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildStageCard(
+  Widget _buildHeader(BuildContext context, int totalTopics) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: success.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'W3SCHOOLS CURRICULUM',
+                      style: TextStyle(
+                        color: success,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$totalTopics Topics',
+                    style: TextStyle(
+                      color: context.appMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Python Syllabus',
+                style: TextStyle(
+                  color: context.appText,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              Text(
+                'Clean, simplified step-by-step learning progression',
+                style: TextStyle(color: context.appMuted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: context.appSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: context.appBorder),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: const Icon(
+            Icons.menu_book_rounded,
+            color: success,
+            size: 22,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLiveActivityCard(
+    BuildContext context,
+    ContentTask? activeTask,
+    int activeIndex,
+    int totalCount,
+    double overallProgress,
+  ) {
+    final status = activeTask != null
+        ? widget.learner.taskStatus(activeTask.id, activeIndex, activeContentPack?.tasks ?? const [])
+        : TaskStatus.completed;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: context.isDarkMode
+              ? const [Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)]
+              : const [Color(0xFF0D5C3A), Color(0xFF13794D), Color(0xFF179B64)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D5C3A).withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Live Activity Top Row with pulsing beacon
+          Row(
+            children: [
+              // Pulsing Live Indicator
+              AnimatedBuilder(
+                animation: _pulseAnimation,
+                builder: (context, child) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.greenAccent.withValues(alpha: 0.3 + 0.3 * _pulseAnimation.value),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.greenAccent,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.greenAccent.withValues(alpha: 0.6 * _pulseAnimation.value),
+                                blurRadius: 6 * _pulseAnimation.value,
+                                spreadRadius: 1.5 * _pulseAnimation.value,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'LIVE ACTIVITY',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Spacer(),
+              // Streak badge
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.local_fire_department_rounded, color: Colors.amberAccent, size: 15),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${widget.learner.streak}d streak',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Active Lesson Info
+          Text(
+            activeTask != null
+                ? 'Current Lesson: ${activeTask.title}'
+                : 'All Lessons Completed! 🎉',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            activeTask != null
+                ? 'Topic #${activeIndex + 1} · ${activeTask.minutes} mins · Practical Included'
+                : 'Great job! Revisit any topic or build capstone projects.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.88),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Animated Smooth Progress Bar
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: overallProgress),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${widget.learner.completed.length} of $totalCount topics mastered',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${(value * 100).round()}%',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: value,
+                      minHeight: 7,
+                      color: Colors.greenAccent,
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+
+          // Bottom Action Button
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => widget.onOpenLesson(activeIndex),
+              icon: Icon(
+                status == TaskStatus.completed
+                    ? Icons.replay_rounded
+                    : Icons.play_arrow_rounded,
+                size: 20,
+              ),
+              label: Text(
+                status == TaskStatus.completed
+                    ? 'Review Topic #${activeIndex + 1}'
+                    : 'Resume Topic #${activeIndex + 1}',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0D5C3A),
+                elevation: 2,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryPills(BuildContext context, List<CourseStage> stages) {
+    final pills = [
+      (id: 'all', label: 'All Modules', icon: Icons.grid_view_rounded),
+      (id: 'stage-1', label: '1. Foundations', icon: Icons.rocket_launch_rounded),
+      (id: 'stage-2', label: '2. Intermediate', icon: Icons.layers_rounded),
+      (id: 'stage-3', label: '3. Advanced', icon: Icons.bolt_rounded),
+      (id: 'stage-4', label: '4. Mastery', icon: Icons.military_tech_rounded),
+    ];
+
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: pills.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final pill = pills[index];
+          final isSelected = _selectedCategory == pill.id;
+
+          return InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              setState(() {
+                _selectedCategory = pill.id;
+                if (pill.id != 'all') {
+                  _expanded[pill.id] = true;
+                }
+              });
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOut,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? success
+                    : context.appSurface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected ? success : context.appBorder,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: success.withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    pill.icon,
+                    size: 15,
+                    color: isSelected ? Colors.white : context.appMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    pill.label,
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : context.appText,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: context.appSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.appBorder),
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (val) => setState(() => _searchQuery = val),
+        style: TextStyle(color: context.appText, fontSize: 13),
+        decoration: InputDecoration(
+          hintText: 'Search Python topics (e.g. loops, dict, class, async)...',
+          hintStyle: TextStyle(color: context.appMuted, fontSize: 12.5),
+          prefixIcon: Icon(Icons.search_rounded, color: context.appMuted, size: 20),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear_rounded, size: 18),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchResults(BuildContext context, List<ContentTask> allTasks) {
+    final query = _searchQuery.trim().toLowerCase();
+    final results = allTasks.where((t) {
+      return t.title.toLowerCase().contains(query) ||
+          t.overview.toLowerCase().contains(query) ||
+          t.subtitle.toLowerCase().contains(query);
+    }).toList();
+
+    if (results.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        alignment: Alignment.center,
+        child: Column(
+          children: [
+            Icon(Icons.search_off_rounded, size: 40, color: context.appMuted),
+            const SizedBox(height: 8),
+            Text(
+              'No topics match "$_searchQuery"',
+              style: TextStyle(color: context.appMuted, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Found ${results.length} matching topics:',
+          style: TextStyle(color: context.appMuted, fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        for (final task in results) _buildW3TopicRow(context, task, allTasks),
+      ],
+    );
+  }
+
+  Widget _buildW3StageSection(
     BuildContext context,
     CourseStage stage,
     List<ContentTask> allTasks,
@@ -2686,233 +2946,149 @@ class _PathScreenState extends State<PathScreen> {
     final isFinished = progress >= 1.0;
     final isStage4 = stage.stageNumber == 4;
 
-    // Gradient & icon styling per stage
-    final (badgeColor, badgeIcon, gradientColors) = switch (stage.stageNumber) {
-      1 => (
-        accent,
-        Icons.rocket_launch_rounded,
-        [const Color(0xFFFFF2E6), const Color(0xFFFFE5D0)],
-      ),
-      2 => (
-        success,
-        Icons.layers_rounded,
-        [const Color(0xFFE6F8F3), const Color(0xFFD3F2E9)],
-      ),
-      3 => (
-        coral,
-        Icons.bolt_rounded,
-        [const Color(0xFFFFEFEF), const Color(0xFFFFDEDD)],
-      ),
-      _ => (
-        primary,
-        Icons.military_tech_rounded,
-        [const Color(0xFFEEF3FF), const Color(0xFFDCE6FF)],
-      ),
+    final (badgeColor, stageIcon) = switch (stage.stageNumber) {
+      1 => (success, Icons.rocket_launch_rounded),
+      2 => (primary, Icons.layers_rounded),
+      3 => (accent, Icons.bolt_rounded),
+      _ => (const Color(0xFF8B5CF6), Icons.military_tech_rounded),
     };
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: context.appSurface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isExpanded
-              ? primary.withValues(alpha: .35)
-              : context.appBorder,
-          width: isExpanded ? 1.5 : 1.0,
+          color: isExpanded ? badgeColor.withValues(alpha: 0.4) : context.appBorder,
+          width: isExpanded ? 1.4 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: context.isDarkMode
-                ? Colors.black.withValues(alpha: .25)
-                : const Color(0x120F2860),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Stage Header (tap to toggle expansion)
+          // Section Accordion Header
           InkWell(
             onTap: () => setState(() => _expanded[stage.id] = !isExpanded),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
               child: Row(
                 children: [
-                  // 3D Styled Badge Icon
+                  // Icon
                   Container(
-                    width: 50,
-                    height: 50,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: context.isDarkMode
-                            ? [
-                                badgeColor.withValues(alpha: .3),
-                                badgeColor.withValues(alpha: .15),
-                              ]
-                            : gradientColors,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: badgeColor.withValues(alpha: .2),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      color: badgeColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(badgeIcon, color: badgeColor, size: 26),
+                    child: Icon(stageIcon, color: badgeColor, size: 22),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
+                  // Title
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'STAGE ${stage.stageNumber}  ·  ${stage.estimatedHours} HOURS',
+                          'STAGE ${stage.stageNumber} · ${stage.estimatedHours} HOURS',
                           style: TextStyle(
                             color: badgeColor,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: .9,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          stage.title,
-                          style: TextStyle(
-                            color: context.appText,
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
+                          stage.title,
+                          style: TextStyle(
+                            color: context.appText,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
                           isStage4
                               ? 'Track: ${_trackLabel(widget.learner.selectedStage4Track)}'
                               : '${stage.tasks.length} topics · ${stage.projects.length} projects',
-                          style: TextStyle(
-                            color: context.appMuted,
-                            fontSize: 11.5,
-                          ),
+                          style: TextStyle(color: context.appMuted, fontSize: 11),
                         ),
                       ],
                     ),
                   ),
-
-                  // Circular Progress Ring for Stage
-                  SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        CircularProgressIndicator(
-                          value: progress,
-                          strokeWidth: 4.2,
-                          strokeCap: StrokeCap.round,
-                          color: isFinished ? success : badgeColor,
-                          backgroundColor: context.appSubtle,
-                        ),
-                        if (isFinished)
-                          const Icon(
-                            Icons.check_rounded,
-                            color: success,
-                            size: 18,
-                          )
-                        else
-                          Text(
-                            '${(progress * 100).round()}%',
-                            style: TextStyle(
-                              color: context.appText,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                      ],
+                  // Progress indicator
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isFinished
+                          ? success.withValues(alpha: 0.15)
+                          : context.appSubtle,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      isFinished
+                          ? 'Done ✓'
+                          : '${(progress * 100).round()}%',
+                      style: TextStyle(
+                        color: isFinished ? success : context.appText,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-
-                  Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: context.appMuted,
-                    size: 24,
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: isExpanded ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: context.appMuted,
+                      size: 22,
+                    ),
                   ),
                 ],
               ),
             ),
           ),
 
-          // Expanded Content
-          if (isExpanded) ...[
-            const Divider(height: 1),
-
-            // Projects Pill / Summary
-            if (stage.projects.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: context.isDarkMode
-                      ? const Color(0xFF222642)
-                      : const Color(0xFFF6F8FE),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: context.appBorder),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.emoji_events_outlined,
-                      color: badgeColor,
-                      size: 20,
+          // Animated Expanded Topics List
+          AnimatedCrossFade(
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: Column(
+              children: [
+                const Divider(height: 1),
+                if (isStage4)
+                  _buildStage4TrackSelector(context, stage, allTasks)
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                    child: Column(
+                      children: [
+                        for (final task in stage.tasks)
+                          _buildW3TopicRow(context, task, allTasks),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Projects: ${stage.projects.map((p) => p['title']).join(' · ')}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: context.appText,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Stage 4 Track Selection Cards
-            if (isStage4)
-              _buildStage4TrackSelector(context, stage, allTasks)
-            else
-              // Stage 1, 2, 3 Task List
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                child: Column(
-                  children: [
-                    for (final task in stage.tasks)
-                      _buildTaskRow(context, task, allTasks),
-                  ],
-                ),
-              ),
-          ],
+                  ),
+              ],
+            ),
+            crossFadeState: isExpanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 260),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTaskRow(
+  Widget _buildW3TopicRow(
     BuildContext context,
     ContentTask task,
     List<ContentTask> allTasks,
@@ -2921,60 +3097,29 @@ class _PathScreenState extends State<PathScreen> {
     final status = widget.learner.taskStatus(task.id, globalIndex, allTasks);
     final isLocked = status == TaskStatus.locked;
     final isCurrent = status == TaskStatus.current;
-
-    final leadingIcon = switch (status) {
-      TaskStatus.completed => Icons.check_circle_rounded,
-      TaskStatus.quickReview => Icons.star_rounded,
-      TaskStatus.current => Icons.play_circle_fill_rounded,
-      TaskStatus.locked => Icons.lock_outline_rounded,
-    };
-
-    final iconColor = switch (status) {
-      TaskStatus.completed => success,
-      TaskStatus.quickReview => accent,
-      TaskStatus.current => primary,
-      TaskStatus.locked => context.appMuted.withValues(alpha: .5),
-    };
+    final isCompleted = status == TaskStatus.completed;
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 3),
       decoration: BoxDecoration(
-        color: isCurrent ? primary.withValues(alpha: .06) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        color: isCurrent
+            ? success.withValues(alpha: 0.08)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
         border: isCurrent
-            ? Border.all(color: primary.withValues(alpha: .25))
+            ? Border.all(color: success.withValues(alpha: 0.35), width: 1.2)
             : null,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 2,
-          ),
-          leading: Icon(leadingIcon, color: iconColor, size: 26),
-          title: Text(
-            '${task.order}. ${task.title}',
-            style: TextStyle(
-              color: isLocked ? context.appMuted : context.appText,
-              fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-          subtitle: Text(
-            '${task.minutes} min · Practical + Project',
-            style: TextStyle(color: context.appMuted, fontSize: 10.5),
-          ),
-          trailing: _buildStatusPill(status),
+        child: InkWell(
           onTap: () {
             if (isLocked) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text(
-                    'Complete the preceding topics to unlock this lesson.',
-                  ),
+                  content: Text('Complete previous topics to unlock this lesson.'),
                   duration: Duration(seconds: 2),
                 ),
               );
@@ -2982,73 +3127,123 @@ class _PathScreenState extends State<PathScreen> {
               widget.onOpenLesson(globalIndex);
             }
           },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(
+              children: [
+                // W3Schools style index circle
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: isCompleted
+                        ? success.withValues(alpha: 0.16)
+                        : (isCurrent
+                            ? success
+                            : context.appSubtle),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: isCompleted
+                      ? const Icon(Icons.check_rounded, color: success, size: 16)
+                      : Text(
+                          (task.order).toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            color: isCurrent ? Colors.white : context.appMuted,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 11,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 10),
+
+                // Title and duration
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.title,
+                        style: TextStyle(
+                          color: isLocked ? context.appMuted : context.appText,
+                          fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '${task.minutes} min · Interactive Practice',
+                        style: TextStyle(color: context.appMuted, fontSize: 10.5),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Trailing Status Action
+                if (isCompleted)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: success.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'Done ✓',
+                      style: TextStyle(
+                        color: success,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  )
+                else if (isCurrent)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: success,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.play_arrow_rounded, color: Colors.white, size: 14),
+                        SizedBox(width: 2),
+                        Text(
+                          'Resume',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (isLocked)
+                  Icon(Icons.lock_outline_rounded, color: context.appMuted.withValues(alpha: 0.45), size: 17)
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: context.appSubtle,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Start →',
+                      style: TextStyle(
+                        color: context.appText,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
-
-  Widget _buildStatusPill(TaskStatus status) => switch (status) {
-    TaskStatus.completed => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: success.withValues(alpha: .15),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Text(
-        'Done ✓',
-        style: TextStyle(
-          color: success,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
-    TaskStatus.quickReview => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: .18),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Text(
-        'Review ★',
-        style: TextStyle(
-          color: accent,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
-    TaskStatus.current => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-      decoration: BoxDecoration(
-        color: primary,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Text(
-        'Start',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
-    TaskStatus.locked => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.grey.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Text(
-        'Locked',
-        style: TextStyle(
-          color: Colors.grey,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    ),
-  };
 
   Widget _buildStage4TrackSelector(
     BuildContext context,
@@ -3063,24 +3258,24 @@ class _PathScreenState extends State<PathScreen> {
     currentTrack ??= stage.tracks.isNotEmpty ? stage.tracks.first : null;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'SELECT YOUR SPECIALIZATION TRACK',
             style: TextStyle(
-              color: primary,
+              color: success,
               fontSize: 10,
               fontWeight: FontWeight.w900,
-              letterSpacing: .9,
+              letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 8),
 
-          // Track Selection Carousel
+          // Track Carousel
           SizedBox(
-            height: 125,
+            height: 110,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: stage.tracks.length,
@@ -3097,78 +3292,61 @@ class _PathScreenState extends State<PathScreen> {
                 };
 
                 return Container(
-                  width: 175,
-                  margin: const EdgeInsets.only(right: 12),
-                  child: Card(
-                    color: isSelected
-                        ? (context.isDarkMode
-                              ? const Color(0xFF263256)
-                              : const Color(0xFFEBF1FF))
-                        : context.appSurface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      side: BorderSide(
-                        color: isSelected ? primary : context.appBorder,
-                        width: isSelected ? 2.0 : 1.0,
-                      ),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () async {
-                        setState(() {
-                          widget.learner.selectedStage4Track = track.id;
-                        });
-                        await widget.learner.save();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  trackIcon,
-                                  color: isSelected
-                                      ? primary
-                                      : context.appMuted,
-                                  size: 22,
-                                ),
-                                const Spacer(),
-                                if (isSelected)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: primary,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Text(
-                                      'Active',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Text(
-                              track.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: context.appText,
-                              ),
-                            ),
-                          ],
+                  width: 155,
+                  margin: const EdgeInsets.only(right: 10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      setState(() {
+                        widget.learner.selectedStage4Track = track.id;
+                      });
+                      await widget.learner.save();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? success.withValues(alpha: 0.12)
+                            : context.appSubtle,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isSelected ? success : context.appBorder,
+                          width: isSelected ? 1.6 : 1.0,
                         ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(trackIcon, color: isSelected ? success : context.appMuted, size: 20),
+                              const Spacer(),
+                              if (isSelected)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: success,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'Active',
+                                    style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(
+                            track.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: context.appText,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -3176,17 +3354,15 @@ class _PathScreenState extends State<PathScreen> {
               },
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
-          // Active Track Description & Capstone
+          // Active Track Summary & Capstone Project
           if (currentTrack != null) ...[
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: context.isDarkMode
-                    ? const Color(0xFF20243C)
-                    : const Color(0xFFF8F9FE),
-                borderRadius: BorderRadius.circular(18),
+                color: context.appSubtle,
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: context.appBorder),
               ),
               child: Column(
@@ -3194,10 +3370,10 @@ class _PathScreenState extends State<PathScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded, color: accent, size: 20),
-                      const SizedBox(width: 8),
+                      const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                      const SizedBox(width: 6),
                       Text(
-                        'Active Track: ${currentTrack.title}',
+                        currentTrack.title,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -3206,129 +3382,54 @@ class _PathScreenState extends State<PathScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     currentTrack.description,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.4,
-                      color: context.appMuted,
-                    ),
+                    style: TextStyle(fontSize: 11, color: context.appMuted, height: 1.35),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
-                    runSpacing: 6,
-                    children: currentTrack.technologies
-                        .map(
-                          (tech) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: primary.withValues(alpha: .12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              tech,
-                              style: const TextStyle(
-                                color: primary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
+                    runSpacing: 4,
+                    children: currentTrack.technologies.map((t) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: success.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          t,
+                          style: const TextStyle(color: success, fontSize: 9.5, fontWeight: FontWeight.w700),
+                        ),
+                      );
+                    }).toList(),
                   ),
-                  const SizedBox(height: 14),
-
-                  // Capstone Project Box
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: context.isDarkMode
-                            ? [const Color(0xFF322A4E), const Color(0xFF26203E)]
-                            : [
-                                const Color(0xFFFFF7ED),
-                                const Color(0xFFFFEED9),
-                              ],
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Starting ${currentTrack?.title} Capstone Project!')),
+                        );
+                      },
+                      icon: const Icon(Icons.rocket_launch_rounded, size: 15),
+                      label: const Text('Start Capstone Project', style: TextStyle(fontSize: 12)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: success,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: accent.withValues(alpha: .3)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.military_tech_rounded,
-                              color: accent,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Capstone: ${currentTrack.capstone['title'] ?? 'Real-World Project'}',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 13,
-                                  color: context.appText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          currentTrack.capstone['scenario'] as String? ?? '',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            height: 1.45,
-                            color: context.appText,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Starting ${currentTrack?.title} Capstone Project!',
-                                  ),
-                                ),
-                              );
-                            },
-                            icon: const Icon(
-                              Icons.rocket_launch_rounded,
-                              size: 16,
-                            ),
-                            label: const Text('Start Capstone Project'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: accent,
-                              foregroundColor: AppColors.ink,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-
-            // Stage 4 Foundation Tasks
+            const SizedBox(height: 10),
             for (final task in stage.tasks)
-              _buildTaskRow(context, task, allTasks),
+              _buildW3TopicRow(context, task, allTasks),
           ],
         ],
       ),
@@ -3337,7 +3438,7 @@ class _PathScreenState extends State<PathScreen> {
 
   String _trackLabel(String id) => switch (id) {
     'web' => 'Web Development',
-    'data' => 'Data Science & Analytics',
+    'data' => 'Data Science',
     'automation' => 'Automation & Scripting',
     'ai_ml' => 'AI & Machine Learning',
     'security' => 'Cybersecurity',
