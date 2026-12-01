@@ -1079,6 +1079,8 @@ ${widget.stdout?.trim().isNotEmpty == true ? 'Latest program output:\n${widget.s
         recentConversation: history,
         learnerName: widget.learnerName,
         buddyName: 'Python Coach',
+        editorCode: widget.code,
+        terminalOutput: widget.error,
       )) {
         response.write(token);
         if (!mounted) return;

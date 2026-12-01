@@ -13,24 +13,45 @@ class LessonChunk {
   final String text;
 }
 
+class SubTopicMatch {
+  const SubTopicMatch({
+    required this.taskTitle,
+    required this.subTopic,
+    required this.score,
+  });
+
+  final String taskTitle;
+  final SubTopicItem subTopic;
+  final double score;
+}
+
 /// Offline first-pass lesson retrieval. It keeps chunks short and returns up to
 /// three relevant passages; an embedding ranker can be swapped in later.
 class LessonRetriever {
-  LessonRetriever._(this.chunks);
+  LessonRetriever._(this.chunks, this._subTopics);
 
   final List<LessonChunk> chunks;
+  final List<({String taskId, String taskTitle, SubTopicItem subTopic})>
+  _subTopics;
 
   factory LessonRetriever.fromPack(
     ContentPack? pack,
     Map<String, LessonGuide> legacyGuides,
   ) {
     final all = <LessonChunk>[];
+    final allSubs =
+        <({String taskId, String taskTitle, SubTopicItem subTopic})>[];
     final included = <String>{};
     for (final task in pack?.tasks ?? const <ContentTask>[]) {
+      for (final sub in task.subTopics) {
+        allSubs.add((taskId: task.id, taskTitle: task.title, subTopic: sub));
+      }
       final paragraphs = <String>[
         task.overview,
         for (final section in task.lesson)
           '${section['heading'] ?? ''}: ${section['body'] ?? ''}',
+        for (final sub in task.subTopics)
+          '${sub.title}: ${sub.concept} ${sub.workings}',
         for (final example in task.examples)
           '${example['title'] ?? ''}: ${example['explanation'] ?? ''} Code: ${example['code'] ?? ''}',
         task.project['scenario'] as String? ?? '',
@@ -51,7 +72,27 @@ class LessonRetriever {
         ]),
       );
     }
-    return LessonRetriever._(all);
+    return LessonRetriever._(all, allSubs);
+  }
+
+  List<SubTopicMatch> findSubTopics(String query, {int limit = 2}) {
+    final terms = _terms(query);
+    if (terms.isEmpty || _subTopics.isEmpty) return const [];
+    final scored = _subTopics.map((entry) {
+      final s = entry.subTopic;
+      final titleTerms = _terms(s.title);
+      final bodyTerms = _terms('${s.concept} ${s.workings} ${entry.taskTitle}');
+      final titleOverlap = terms.intersection(titleTerms).length;
+      final bodyOverlap = terms.intersection(bodyTerms).length;
+      final score = (titleOverlap * 2.5) + (bodyOverlap / terms.length);
+      return SubTopicMatch(
+        taskTitle: entry.taskTitle,
+        subTopic: s,
+        score: score,
+      );
+    }).where((m) => m.score > 0.35).toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
+    return scored.take(limit).toList();
   }
 
   List<LessonChunk> retrieve(

@@ -4,6 +4,7 @@ import 'package:pypath/content_pack.dart';
 import 'package:pypath/python_teaching_mode.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const teachingMode = PythonTeachingMode();
 
   group('PythonTeachingMode - Practical Submission Diagnostics', () {
@@ -128,6 +129,42 @@ void main() {
       final fullText = chunks.join('');
       expect(fullText, contains('Lists'));
       expect(fullText, contains('Tuples'));
+    });
+
+    test('answers diverse Python programming questions offline and guards scope', () async {
+      final pack = await ContentPackLoader().load(
+        'assets/content/en/python-v1.json',
+      );
+
+      final oopReply = teachingMode.generateResponse(
+        prompt: 'Explain Python class and inheritance with __init__',
+        userName: 'Achu',
+        contentPack: pack,
+      );
+      expect(oopReply, contains('__init__'));
+      expect(oopReply, contains('class '));
+
+      final keyErrReply = teachingMode.generateResponse(
+        prompt: 'Why am I getting KeyError in Python?',
+        userName: 'Achu',
+        contentPack: pack,
+      );
+      expect(keyErrReply, contains('KeyError'));
+      expect(keyErrReply, contains('.get('));
+
+      final subTopicReply = teachingMode.generateResponse(
+        prompt: 'How does @lru_cache work?',
+        userName: 'Achu',
+        contentPack: pack,
+      );
+      expect(subTopicReply, contains('lru_cache'));
+
+      final offTopicReply = teachingMode.generateResponse(
+        prompt: 'Give me a pasta recipe to cook tonight',
+        userName: 'Achu',
+        contentPack: pack,
+      );
+      expect(offTopicReply, contains('Python programming assistant'));
     });
   });
 }

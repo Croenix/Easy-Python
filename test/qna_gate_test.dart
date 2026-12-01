@@ -42,4 +42,33 @@ void main() {
       expect(learner.isTopicFinished(task), isTrue);
     },
   );
+
+  testWidgets(
+    'LessonScreen omits Live Demo on concept sub-topics',
+    (tester) async {
+      final pack = await tester.runAsync(
+        () => ContentPackLoader().load('assets/content/en/python-v1.json'),
+      );
+      activeContentPack = pack;
+      final learner = LearnerState();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LessonScreen(
+            learner: learner,
+            index: 0,
+            initialSubTopicIndex: 0,
+            onChanged: () {},
+            onAskTutor: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('What is Python?'), findsOneWidget);
+      expect(find.text('Concept'), findsOneWidget);
+      expect(find.text('How it works'), findsOneWidget);
+      expect(find.text('Live Demo'), findsNothing);
+    },
+  );
 }

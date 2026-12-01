@@ -248,6 +248,9 @@ class LearnerState extends ChangeNotifier {
   String language = 'English';
   String buddyName = 'Python Coach';
   String tutorInstructions = '';
+  bool onlineTutorEnabled = true;
+  String onlineTutorProvider = 'gemini';
+  String onlineTutorApiKey = '';
   String selectedStage4Track = 'web';
   final Set<String> quickReviewTasks = {};
   final adaptation = PersonalizationState();
@@ -434,6 +437,9 @@ class LearnerState extends ChangeNotifier {
           ? 'Python Coach'
           : savedBuddy;
       tutorInstructions = data['tutorInstructions'] as String? ?? '';
+      onlineTutorEnabled = data['onlineTutorEnabled'] as bool? ?? true;
+      onlineTutorProvider = data['onlineTutorProvider'] as String? ?? 'gemini';
+      onlineTutorApiKey = data['onlineTutorApiKey'] as String? ?? '';
       selectedStage4Track = data['selectedStage4Track'] as String? ?? 'web';
       quickReviewTasks.addAll(
         (data['quickReviewTasks'] as List? ?? []).cast<String>(),
@@ -503,6 +509,9 @@ class LearnerState extends ChangeNotifier {
         'language': language,
         'buddyName': buddyName,
         'tutorInstructions': tutorInstructions,
+        'onlineTutorEnabled': onlineTutorEnabled,
+        'onlineTutorProvider': onlineTutorProvider,
+        'onlineTutorApiKey': onlineTutorApiKey,
         'selectedStage4Track': selectedStage4Track,
         'quickReviewTasks': quickReviewTasks.toList(),
         'difficulty': adaptation.difficulty,
@@ -1165,7 +1174,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         PersonalizationEngine.defaultStage4TrackForGoal(widget.learner.goal);
 
     final level = widget.learner.pythonLevel;
-    final codedBefore = widget.learner.hasCodedBefore == 'Yes';
 
     if (level == 'Advanced') {
       final reviewIds = [
@@ -1198,11 +1206,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       widget.learner.quickReviewTasks.addAll(reviewIds);
       widget.learner.completed.addAll(reviewIds);
       widget.learner.selectedLesson = 7; // Stage 2 Topic 8 (0-indexed: 7)
-    } else if (codedBefore) {
-      final reviewIds = ['L1-01', 'L1-02'];
-      widget.learner.quickReviewTasks.addAll(reviewIds);
-      widget.learner.completed.addAll(reviewIds);
-      widget.learner.selectedLesson = 2;
     } else {
       widget.learner.selectedLesson = 0;
     }
@@ -4224,24 +4227,29 @@ class _LessonScreenState extends State<LessonScreen> {
             ),
           ),
 
-          Positioned(
-            left: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: PyodideRunner(
-                key: _runnerKey,
-                onReady: (ready) {
-                  if (mounted && _runnerReady != ready) {
-                    setState(() => _runnerReady = ready);
-                  }
-                },
+          if ((currentSub != null && _shouldShowLiveDemo(currentSub)) ||
+              task == null)
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: PyodideRunner(
+                  key: _runnerKey,
+                  onReady: (ready) {
+                    if (mounted && _runnerReady != ready) {
+                      setState(() => _runnerReady = ready);
+                    }
+                  },
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
   }
+
+  bool _shouldShowLiveDemo(SubTopicItem sub) =>
+      sub.kind == 'demo' || sub.kind == 'activity';
 
   Widget _buildSubTopicHeader(BuildContext context, SubTopicItem sub) {
     final isDone = widget.learner.completedSubTopics.contains(sub.id);
@@ -4301,8 +4309,16 @@ class _LessonScreenState extends State<LessonScreen> {
   List<Widget> _buildAdaptedTeachCards(BuildContext context, SubTopicItem sub) {
     final conceptCard = _buildConceptCard(context, sub);
     final workingsCard = _buildWorkingsCard(context, sub);
-    final demoCard = _buildLiveDemoCard(context, sub);
+    final showDemo = _shouldShowLiveDemo(sub);
+    if (!showDemo) {
+      return [
+        conceptCard,
+        const SizedBox(height: 12),
+        workingsCard,
+      ];
+    }
 
+    final demoCard = _buildLiveDemoCard(context, sub);
     return switch (widget.learner.learningStyle) {
       'Examples first' => [
         demoCard,
@@ -4329,6 +4345,7 @@ class _LessonScreenState extends State<LessonScreen> {
   }
 
   Widget _buildConceptCard(BuildContext context, SubTopicItem sub) {
+    final hasDemo = _shouldShowLiveDemo(sub);
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -4357,11 +4374,12 @@ class _LessonScreenState extends State<LessonScreen> {
               height: 1.5,
             ),
           ),
-          if (widget.learner.isBeginnerProfile ||
-              widget.learner.hasCodedBefore == 'No') ...[
+          if (hasDemo &&
+              (widget.learner.isBeginnerProfile ||
+                  widget.learner.hasCodedBefore == 'No')) ...[
             const SizedBox(height: 10),
             Text(
-              'Tip: Try tapping Run below to see how it executes.',
+              'Tip: Tap Run on the Live Demo to see how it executes.',
               style: TextStyle(
                 color: success,
                 fontSize: 11.5,
@@ -6500,10 +6518,11 @@ class _ReviewSheetState extends State<_ReviewSheet> {
 }
 
 class _TutorMessage {
-  _TutorMessage(this.isUser, this.text, {this.loading = false});
+  _TutorMessage(this.isUser, this.text, {this.loading = false, this.source});
   final bool isUser;
   String text;
   bool loading;
+  String? source;
 }
 
 class TutorScreen extends StatefulWidget {
@@ -6537,12 +6556,17 @@ class _TutorScreenState extends State<TutorScreen> {
   @override
   void initState() {
     super.initState();
+    tutor
+      ..onlineEnabled = widget.learner.onlineTutorEnabled
+      ..onlineProvider = widget.learner.onlineTutorProvider
+      ..onlineApiKey = widget.learner.onlineTutorApiKey;
     lifecycleListener = AppLifecycleListener(onStateChange: _handleLifecycle);
     input.text = widget.initialQuestion ?? '';
     messages = [
       _TutorMessage(
         false,
-        'Hey ${widget.learner.username}, I’m ${widget.learner.buddyName}. Tell me what part feels tricky and we’ll work it out together.',
+        'Hey ${widget.learner.username}, I’m ${widget.learner.buddyName}. Ask any Python programming question — I work both online and offline.',
+        source: tutor.activeModeLabel,
       ),
     ];
   }
@@ -6644,9 +6668,7 @@ class _TutorScreenState extends State<TutorScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    tutor.isReady
-                        ? '${widget.learner.buddyName} · on-device model active'
-                        : '${widget.learner.buddyName} · built-in teaching mode active',
+                    '${widget.learner.buddyName} · ${tutor.activeModeLabel}',
                     style: TextStyle(
                       color: context.appText,
                       fontSize: 12,
@@ -7013,11 +7035,15 @@ class _TutorScreenState extends State<TutorScreen> {
         learnerName: widget.learner.username,
         buddyName: widget.learner.buddyName,
         language: widget.learner.language,
+        contentPack: activeContentPack,
+        guides: lessonGuides,
+        skillLevel: widget.learner.pythonLevel,
       )) {
         response.write(token);
         if (!mounted) return;
         setState(() {
           messages.last.text = response.toString();
+          messages.last.source = tutor.lastAnswerSource;
           messages.last.loading = false;
         });
         _scrollToBottom();
@@ -7049,68 +7075,131 @@ class _TutorScreenState extends State<TutorScreen> {
     final controller = TextEditingController(
       text: widget.learner.tutorInstructions,
     );
-    final saved = await showDialog<String>(
+    final apiKeyController = TextEditingController(
+      text: widget.learner.onlineTutorApiKey,
+    );
+    var onlineOn = widget.learner.onlineTutorEnabled;
+    var provider = widget.learner.onlineTutorProvider;
+
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Make the tutor yours'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Tell Easy Python how you like to learn. This preference is saved on this device.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              maxLines: 4,
-              maxLength: 240,
-              decoration: const InputDecoration(
-                hintText:
-                    'For example: Give short hints first, then a simple example.',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Tutor Settings'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _PreferenceChip(
-                  label: 'Short answers',
-                  onTap: () => controller.text =
-                      'Keep answers short and use simple words.',
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Online + Offline Hybrid',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    'Uses live Python Q&A / AI when online, and falls back offline anytime.',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  value: onlineOn,
+                  onChanged: (v) => setDialogState(() => onlineOn = v),
                 ),
-                _PreferenceChip(
-                  label: 'More examples',
-                  onTap: () => controller.text =
-                      'Use extra everyday examples and explain them step by step.',
+                if (onlineOn) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Optional AI API Key (Gemini / OpenAI / Groq)',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final p in ['gemini', 'openai', 'groq'])
+                        ChoiceChip(
+                          label: Text(p.toUpperCase()),
+                          selected: provider == p,
+                          onSelected: (_) =>
+                              setDialogState(() => provider = p),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: apiKeyController,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: '${provider.toUpperCase()} API Key (Optional)',
+                      hintText: 'Leave blank for built-in Q&A lookup',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                const Text(
+                  'Teaching Style',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
-                _PreferenceChip(
-                  label: 'Hints first',
-                  onTap: () => controller.text =
-                      'Give hints before showing a full solution.',
+                const SizedBox(height: 6),
+                TextField(
+                  controller: controller,
+                  maxLines: 3,
+                  maxLength: 240,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Give short hints first, then an example.',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    _PreferenceChip(
+                      label: 'Short answers',
+                      onTap: () => controller.text =
+                          'Keep answers short and use simple words.',
+                    ),
+                    _PreferenceChip(
+                      label: 'More examples',
+                      onTap: () => controller.text =
+                          'Use extra everyday examples step by step.',
+                    ),
+                    _PreferenceChip(
+                      label: 'Hints first',
+                      onTap: () => controller.text =
+                          'Give hints before showing a full solution.',
+                    ),
+                  ],
                 ),
               ],
             ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Save style'),
-          ),
-        ],
       ),
     );
-    if (saved != null) {
-      widget.learner.tutorInstructions = saved;
+    if (saved == true) {
+      widget.learner.tutorInstructions = controller.text.trim();
+      widget.learner.onlineTutorEnabled = onlineOn;
+      widget.learner.onlineTutorProvider = provider;
+      widget.learner.onlineTutorApiKey = apiKeyController.text.trim();
+      tutor
+        ..onlineEnabled = onlineOn
+        ..onlineProvider = provider
+        ..onlineApiKey = apiKeyController.text.trim();
       await widget.learner.save();
+      if (mounted) setState(() {});
     }
     controller.dispose();
+    apiKeyController.dispose();
   }
 
   void _scrollToBottom() {
@@ -7183,13 +7272,34 @@ class _TutorBubble extends StatelessWidget {
                       ).colorScheme.surfaceContainerHigh,
                     ),
                   )
-                : SelectableText(
-                    message.text,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: message.isUser ? Colors.white : context.appText,
-                    ),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!message.isUser &&
+                          message.source != null &&
+                          message.source!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            message.source!,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: message.source!.startsWith('Online')
+                                  ? success
+                                  : context.appMuted,
+                            ),
+                          ),
+                        ),
+                      SelectableText(
+                        message.text,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.5,
+                          color: message.isUser ? Colors.white : context.appText,
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ),

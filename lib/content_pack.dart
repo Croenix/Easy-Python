@@ -109,6 +109,7 @@ class ContentTask {
     this.subTopics = const [],
     this.stageId = 'stage-1',
     this.subtitle = '',
+    this.hasQna = true,
   });
 
   final String id;
@@ -123,6 +124,7 @@ class ContentTask {
   final List<SubTopicItem> subTopics;
   final String stageId;
   final String subtitle;
+  final bool hasQna;
 
   LessonGuide toGuide() => LessonGuide(
     plainLanguage: overview,
@@ -133,24 +135,28 @@ class ContentTask {
     friendProblem: project['friendPrompt'] as String? ?? '',
   );
 
-  factory ContentTask.fromJson(Map<String, dynamic> json) => ContentTask(
-    id: _requiredString(json, 'id'),
-    title: _requiredString(json, 'title'),
-    order: json['order'] as int,
-    minutes: json['minutes'] as int,
-    overview: _requiredString(json, 'overview'),
-    lesson: _sectionList(json['lesson']),
-    examples: _sectionList(json['examples']),
-    practicals: (json['practicals'] as List? ?? const [])
+  factory ContentTask.fromJson(Map<String, dynamic> json) {
+    final parsedPracticals = (json['practicals'] as List? ?? const [])
         .map((item) => PracticalItem.fromJson(item as Map<String, dynamic>))
-        .toList(growable: false),
-    project: Map<String, dynamic>.from((json['project'] as Map?) ?? const {}),
-    subTopics: (json['subTopics'] as List? ?? const [])
-        .map((item) => SubTopicItem.fromJson(item as Map<String, dynamic>))
-        .toList(growable: false),
-    stageId: json['stageId'] as String? ?? 'stage-1',
-    subtitle: json['subtitle'] as String? ?? '',
-  );
+        .toList(growable: false);
+    return ContentTask(
+      id: _requiredString(json, 'id'),
+      title: _requiredString(json, 'title'),
+      order: json['order'] as int,
+      minutes: json['minutes'] as int,
+      overview: _requiredString(json, 'overview'),
+      lesson: _sectionList(json['lesson']),
+      examples: _sectionList(json['examples']),
+      practicals: parsedPracticals,
+      project: Map<String, dynamic>.from((json['project'] as Map?) ?? const {}),
+      subTopics: (json['subTopics'] as List? ?? const [])
+          .map((item) => SubTopicItem.fromJson(item as Map<String, dynamic>))
+          .toList(growable: false),
+      stageId: json['stageId'] as String? ?? 'stage-1',
+      subtitle: json['subtitle'] as String? ?? '',
+      hasQna: json['hasQna'] as bool? ?? parsedPracticals.isNotEmpty,
+    );
+  }
 }
 
 class CourseTrack {

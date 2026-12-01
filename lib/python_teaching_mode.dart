@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'content_pack.dart';
 import 'answer_evaluator.dart';
+import 'lesson_content.dart';
+import 'lesson_retriever.dart';
 
 /// Result produced by the built-in, rule-based Python teaching mode.
 class TeachingFeedback {
@@ -323,6 +325,62 @@ class PythonTeachingMode {
         .toLowerCase();
   }
 
+  /// Checks whether a question is related to Python programming or coding.
+  bool isPythonRelated(String prompt) {
+    final p = prompt.toLowerCase().trim();
+    if (p.isEmpty) return true;
+    // Always allow short conversational / IDE / lesson follow-ups
+    if (p.length < 30 &&
+        (p.contains('hint') ||
+            p.contains('help') ||
+            p.contains('explain') ||
+            p.contains('example') ||
+            p.contains('code') ||
+            p.contains('debug') ||
+            p.contains('fix') ||
+            p.contains('why') ||
+            p.contains('how'))) {
+      return true;
+    }
+
+    const codingKeywords = [
+      'python', 'py', 'def ', 'class ', 'import ', 'print', 'input', 'str',
+      'int', 'float', 'bool', 'list', 'tuple', 'set', 'dict', 'dictionary',
+      'loop', 'for ', 'while ', 'if ', 'elif', 'else', 'range', 'break',
+      'continue', 'function', 'return', 'lambda', 'comprehension', 'yield',
+      'generator', 'iterator', 'decorator', 'context manager', 'with ',
+      'open(', 'file', 'csv', 'json', 'regex', 're.', 'datetime', 'sqlite',
+      'sql', 'api', 'http', 'requests', 'scrape', 'scraping', 'async', 'await',
+      'thread', 'multiprocess', 'gil', 'pytest', 'unittest', 'assert', 'test',
+      'debug', 'pdb', 'logging', 'pep 8', 'pep8', 'git', 'pip', 'venv',
+      'error', 'exception', 'traceback', 'try', 'except', 'finally', 'raise',
+      'syntax', 'indent', 'variable', 'operator', 'slice', 'string', 'f-string',
+      'method', 'attribute', 'inherit', 'super(', 'self', 'init', 'dataclass',
+      'type hint', 'typing', 'module', 'package', 'algorithm', 'sort', 'search',
+      'recursion', 'fibonacci', 'factorial', 'palindrome', 'prime', 'django',
+      'flask', 'fastapi', 'pandas', 'numpy', 'matplotlib', 'pytorch', 'scipy',
+      'selenium', 'beautifulsoup', 'code', 'program', 'script', 'bug', 'output',
+      'ide', 'compile', 'interpret', 'memory', 'big o', 'complexity', 'data',
+      'array', 'stack', 'queue', 'tree', 'graph', 'hash', 'key', 'value',
+    ];
+    for (final kw in codingKeywords) {
+      if (p.contains(kw)) return true;
+    }
+    // Check for Python code symbols inside the message
+    if (RegExp(r'[\(\)\[\]\{\}:=]|->|==|!=|\b\w+\.\w+\(').hasMatch(prompt)) {
+      return true;
+    }
+    // Clearly non-programming queries
+    const offTopicKeywords = [
+      'recipe', 'cook', 'weather', 'cricket', 'football score', 'movie review',
+      'horoscope', 'astrology', 'stock price', 'politics', 'election', 'celebrity',
+    ];
+    for (final kw in offTopicKeywords) {
+      if (p.contains(kw)) return false;
+    }
+    return true;
+  }
+
   /// Streams a response from the built-in Python teaching mode.
   Stream<String> streamChat({
     required String prompt,
@@ -331,6 +389,9 @@ class PythonTeachingMode {
     String? editorCode,
     String? terminalOutput,
     List<String> conversationHistory = const [],
+    ContentPack? contentPack,
+    Map<String, LessonGuide>? guides,
+    String? skillLevel,
   }) async* {
     final response = generateResponse(
       prompt: prompt,
@@ -339,6 +400,9 @@ class PythonTeachingMode {
       editorCode: editorCode,
       terminalOutput: terminalOutput,
       conversationHistory: conversationHistory,
+      contentPack: contentPack,
+      guides: guides,
+      skillLevel: skillLevel,
     );
 
     // Stream out words with realistic, responsive pace
@@ -346,14 +410,14 @@ class PythonTeachingMode {
     for (var i = 0; i < words.length; i++) {
       final chunk = i == words.length - 1 ? words[i] : '${words[i]} ';
       yield chunk;
-      // Yield tiny pause every 3-4 words for smooth reading feel
       if (i % 4 == 0) {
-        await Future.delayed(const Duration(milliseconds: 15));
+        await Future.delayed(const Duration(milliseconds: 12));
       }
     }
   }
 
-  /// Generates a teaching response from built-in rules and lesson hints.
+  /// Generates a comprehensive offline Python response using error diagnostics,
+  /// built-in Python concepts/algorithms, and the 216-subtopic curriculum pack.
   String generateResponse({
     required String prompt,
     required String userName,
@@ -361,11 +425,20 @@ class PythonTeachingMode {
     String? editorCode,
     String? terminalOutput,
     List<String> conversationHistory = const [],
+    ContentPack? contentPack,
+    Map<String, LessonGuide>? guides,
+    String? skillLevel,
   }) {
     final name = userName.trim().isEmpty ? 'friend' : userName.trim();
     final pLower = prompt.toLowerCase();
 
-    // Check if debugging IDE code
+    if (!isPythonRelated(prompt) && (editorCode == null || editorCode.trim().isEmpty)) {
+      return 'Hey $name! I’m your dedicated **Python programming assistant**.\n\n'
+          'I specialize in Python concepts, syntax, debugging errors, algorithms, and projects. '
+          'Ask me any Python question (for example: *"How do loops work?"*, *"Explain OOP classes"*, or paste a Python error)!';
+    }
+
+    // 1. Debug IDE code if provided
     if ((editorCode != null && editorCode.trim().isNotEmpty) &&
         (pLower.contains('debug') ||
             pLower.contains('fix') ||
@@ -380,7 +453,11 @@ class PythonTeachingMode {
       );
     }
 
-    // Check for specific topics & concepts
+    // 2. Diagnose error types or pasted Python code directly inside chat
+    final errorDiagnosis = _diagnoseChatError(name, pLower, prompt);
+    if (errorDiagnosis != null) return errorDiagnosis;
+
+    // 3. Explicit multi-concept / core Python encyclopedic topics
     if (pLower.contains('list') && pLower.contains('tuple')) {
       return 'Hey $name! Here is the key distinction between **Lists** and **Tuples**:\n\n'
           '1. **Lists `[ ]` (Mutable):**\n'
@@ -394,7 +471,7 @@ class PythonTeachingMode {
           '💡 **Mental model:** Use lists for collections of things that change; use tuples for records whose shape never changes!';
     }
 
-    if (pLower.contains('decorator') || pLower.contains('@')) {
+    if (pLower.contains('decorator') || pLower.contains('@wraps')) {
       return 'Hey $name! A **Decorator** in Python is simply a function that takes another function as an argument, extends or wraps its behavior, and returns a new function — without permanently modifying the original function.\n\n'
           '```python\n'
           'def my_decorator(func):\n'
@@ -411,77 +488,244 @@ class PythonTeachingMode {
           'The `@my_decorator` syntax is elegant syntactic sugar for `greet = my_decorator(greet)`. Common uses include logging, authentication, and execution timing!';
     }
 
-    if (pLower.contains('dictionary') || pLower.contains('dict')) {
+    if (pLower.contains('dictionary') || RegExp(r'\bdicts?\b').hasMatch(pLower)) {
       return 'Hey $name! In Python, a **Dictionary (`dict`)** stores data in key-value pairs, like a real dictionary where words map to definitions:\n\n'
           '```python\n'
           'user = {\n'
           '    "name": "$name",\n'
-          '    "level": "Intermediate",\n'
+          '    "level": "${skillLevel ?? "Beginner"}",\n'
           '    "xp": 120\n'
           '}\n\n'
           '# Accessing values safely\n'
-          'print(user["name"])           # Prints $name\n'
-          'print(user.get("role", "dev")) # Default value if key is missing\n'
+          'print(user["name"])\n'
+          'print(user.get("role", "learner"))  # Safe default if missing\n'
           '```\n'
-          '⚡ Keys must be immutable (like strings, numbers, or tuples), and lookup is lightning-fast O(1) time thanks to hash tables!';
+          '⚡ Keys must be immutable (like strings, numbers, or tuples), and lookup is O(1) instant!';
     }
 
     if (pLower.contains('comprehension')) {
       return 'Hey $name! **List Comprehensions** provide a clean, readable one-liner to create lists from existing iterables:\n\n'
           '```python\n'
-          '# Traditional way:\n'
+          '# Traditional loop:\n'
           'squares = []\n'
           'for x in range(5):\n'
           '    squares.append(x ** 2)\n\n'
           '# List comprehension:\n'
           'squares = [x ** 2 for x in range(5)]\n'
-          '# Output: [0, 1, 4, 9, 16]\n'
+          '# [0, 1, 4, 9, 16]\n'
           '```\n'
-          'You can even add conditions: `[x for x in numbers if x % 2 == 0]` filters for even numbers!';
+          'Add an `if` filter at the end: `[x for x in nums if x % 2 == 0]`.';
     }
 
+    final encyclopedic = _matchBuiltInTopic(name, pLower);
+    if (encyclopedic != null) return encyclopedic;
+
+    // 4. Search all 216 W3Schools Sub-Topics & 18 Subjects in the local ContentPack
+    if (contentPack != null) {
+      final retriever = LessonRetriever.fromPack(
+        contentPack,
+        guides ?? lessonGuides,
+      );
+      final subMatches = retriever.findSubTopics(prompt, limit: 2);
+      if (subMatches.isNotEmpty) {
+        final top = subMatches.first.subTopic;
+        final buf = StringBuffer()
+          ..writeln('Hey $name! Here is how **${top.title}** works (${subMatches.first.taskTitle}):\n')
+          ..writeln('**Concept:** ${top.concept}\n')
+          ..writeln('**How it works:**\n${top.workings}\n')
+          ..writeln('```python\n${top.demoCode}\n```')
+          ..writeln('**Output:** `${top.demoOutput}`');
+        if (subMatches.length > 1) {
+          buf.writeln('\nRelated sub-topic: **${subMatches[1].subTopic.title}** — ${subMatches[1].subTopic.concept}');
+        }
+        return buf.toString().trim();
+      }
+
+      final chunkMatches = retriever.retrieve(prompt, limit: 2);
+      if (chunkMatches.isNotEmpty) {
+        final best = chunkMatches.first;
+        return 'Hey $name! From **${best.title}**:\n\n${best.text}\n\nAsk a follow-up or paste code if you want to test this step by step!';
+      }
+    }
+
+    // 5. Hint / Challenge / General Study Guidance
     if (pLower.contains('hint') || pLower.contains('give me a hint')) {
       final topic = currentTopic ?? 'the current Python concept';
       return 'Hey $name! Here is a hint for **$topic**:\n\n'
-          '• Break the problem down into 3 simple steps: **Input**, **Process**, and **Output**.\n'
-          '• Write out the logic in plain comments first using `#`.\n'
-          '• Test with one simple value before writing loops or complex conditions.\n\n'
-          'What line of code are you currently stuck on? Share it with me and we will solve it together!';
+          '• Break the problem into **Input**, **Process**, and **Output**.\n'
+          '• Write out the steps in `#` comments first.\n'
+          '• Test with one tiny value before adding loops or conditions.\n\n'
+          'Paste your code line here and I will walk through it with you!';
     }
 
     if (pLower.contains('practice idea') || pLower.contains('challenge')) {
-      return 'Hey $name! Ready for a short Python challenge? 🚀\n\n'
+      return 'Hey $name! Ready for a short Python challenge?\n\n'
           '**Mission:** Write a 4-line script that:\n'
-          '1. Asks the user for their favorite Python feature.\n'
-          '2. Stores it in a variable.\n'
-          '3. Prints out: `"Awesome, {feature} is super powerful!"` using an f-string.\n\n'
-          'Switch over to the **IDE tab** to write it and run it right now!';
+          '1. Stores a word in a variable.\n'
+          '2. Counts its letters with `len()`.\n'
+          '3. Prints `"Word has N letters!"` using an f-string.\n\n'
+          'Try it in the **IDE tab** and run it!';
     }
 
     if (pLower.contains('explain') ||
         pLower.contains('simply') ||
         pLower.contains('what is')) {
       final topic = currentTopic ?? 'Python';
-      return 'Hey $name! Let’s break down **$topic** one step at a time:\n\n'
-          'Every Python program is built on instructions that direct how data flows:\n'
+      return 'Hey $name! Let’s break down **$topic** step by step:\n\n'
           '1. **Store data:** Variables (`x = 10`, `name = "$name"`)\n'
-          '2. **Make decisions:** Conditions (`if`, `elif`, `else`)\n'
-          '3. **Repeat tasks:** Loops (`for`, `while`)\n'
-          '4. **Package reusable logic:** Functions (`def my_func():`)\n\n'
-          'Which of these would you like to explore deeper? You can ask me anything!';
+          '2. **Decide:** Conditions (`if`, `elif`, `else`)\n'
+          '3. **Repeat:** Loops (`for`, `while`)\n'
+          '4. **Reuse:** Functions (`def solve():`)\n\n'
+          'Ask me about any keyword or error message (e.g. `"How does for loop work?"` or `"Why TypeError?"`).';
     }
 
-    // Default friendly and knowledgeable response
+    // Check if the prompt itself contains raw Python code pasted by user
+    if (prompt.contains('\n') &&
+        (prompt.contains('def ') ||
+            prompt.contains('for ') ||
+            prompt.contains('if ') ||
+            prompt.contains('print(') ||
+            prompt.contains('class '))) {
+      return _generateCodeDebugResponse(
+        userName: name,
+        code: prompt,
+        userQuery: prompt,
+      );
+    }
+
     final topicContext = currentTopic != null
-        ? ' in relation to **$currentTopic**'
+        ? ' in **$currentTopic**'
         : '';
-    return 'Hey $name! I’m your Python learning coach. 🌟\n\n'
-        'Regarding your question$topicContext:\n\n'
-        'Python is designed around clarity and readability. When working through this:\n'
-        '• Check your variable types with `type(var)`.\n'
-        '• Inspect outputs using `print(f"Debug: {var}")`.\n'
-        '• If you have specific code you are working on, paste it right here or open the **IDE tab**, and I will analyze each line with you!\n\n'
-        'What specific part should we inspect together?';
+    return 'Hey $name! Regarding your Python question$topicContext:\n\n'
+        '• Use `print(f"{var=}")` to inspect values at any line.\n'
+        '• Use `type(var)` whenever you suspect a string vs number mismatch.\n'
+        '• Paste your code or error message here, or ask specifically about any topic (loops, functions, classes, lists, regex, async, etc.) — or toggle **Online Lookup** for broader ecosystem answers!';
+  }
+
+  String? _diagnoseChatError(String name, String pLower, String rawPrompt) {
+    final errorHelp = <String, String>{
+      'syntaxerror':
+          '**SyntaxError** means Python could not parse a line.\nCommon fixes:\n• Add missing `:` at the end of `if`, `elif`, `else`, `for`, `while`, `def`, `class`.\n• Match every `(` `)` and quote `"` `\'`.\n• Use `==` instead of `=` inside `if` conditions.',
+      'indentationerror':
+          '**IndentationError** happens when spaces don\'t align.\nFix:\n• Indent blocks inside `if`/`for`/`def` consistently by **4 spaces**.\n• Never mix tabs and spaces.',
+      'nameerror':
+          '**NameError** means Python does not recognize a variable or function name.\nFix:\n• Define the variable BEFORE using it.\n• Check exact spelling and capitalization (`score` != `Score`).\n• Strings need quotes: `name = "Asha"`, not `name = Asha`.',
+      'typeerror':
+          '**TypeError** means an operation was applied to incompatible types (e.g. `"Age: " + 20`).\nFix:\n• Use an f-string: `f"Age: {age}"` or convert with `str(age)`.\n• Make sure you aren\'t calling a non-function like `my_list(0)` instead of `my_list[0]`.',
+      'valueerror':
+          '**ValueError** means the type is right (e.g. `str`), but the content is invalid (e.g. `int("abc")`).\nFix:\n• Validate input or wrap conversion in `try: ... except ValueError:`.',
+      'indexerror':
+          '**IndexError** means you accessed a list/string index past its end.\nFix:\n• Remember 0-based indexing: a 3-item list has indices `0, 1, 2`.\n• Check `len(items)` or use negative index `items[-1]` for the last item.',
+      'keyerror':
+          '**KeyError** happens when reading a missing dictionary key (`d["missing"]`).\nFix:\n• Use `d.get("key", default_value)` instead of `d["key"]`.',
+      'zerodivisionerror':
+          '**ZeroDivisionError** happens when dividing by `0` (`x / 0`).\nFix:\n• Guard with `if divisor != 0:` before dividing.',
+      'attributeerror':
+          '**AttributeError** means that object type doesn\'t have that method/attribute (e.g. calling `.append()` on a tuple or `None`).\nFix:\n• Print `type(obj)` — often an earlier function returned `None` unexpectedly!',
+      'modulenotfounderror':
+          '**ModuleNotFoundError / ImportError** means Python cannot find the package.\nFix:\n• Check spelling of `import ...`.\n• Verify you installed it in your active virtual environment (`pip install package_name`).',
+      'unboundlocalerror':
+          '**UnboundLocalError** happens when assigning to a variable inside a function before reading its global value.\nFix:\n• Pass the value as a parameter and `return` the updated result instead of mutating globals.',
+      'recursionerror':
+          '**RecursionError** means a recursive function called itself without hitting a base case.\nFix:\n• Ensure every recursive function has a reachable `if` base case that returns without recursing.',
+    };
+
+    for (final entry in errorHelp.entries) {
+      if (pLower.contains(entry.key)) {
+        return 'Hey $name! Here is how to fix that error:\n\n${entry.value}';
+      }
+    }
+    return null;
+  }
+
+  String? _matchBuiltInTopic(String name, String p) {
+    if (p.contains('for loop') || p.contains('while loop') || p.contains('loop') || p.contains('range(')) {
+      return 'Hey $name! Python has two simple loops:\n\n'
+          '1. **`for` loop** (when looping over items or a fixed count):\n'
+          '```python\nfor i in range(1, 4):\n    print("Step", i)\n```\n'
+          '2. **`while` loop** (repeats while a condition stays `True`):\n'
+          '```python\ncount = 3\nwhile count > 0:\n    print(count)\n    count -= 1\n```\n'
+          'Use `break` to stop early and `continue` to skip to the next turn.';
+    }
+    if (p.contains('function') || p.contains('def ') || p.contains('*args') || p.contains('return')) {
+      return 'Hey $name! Functions bundle reusable code with `def`:\n\n'
+          '```python\ndef add(a: int, b: int = 0) -> int:\n    return a + b\n\nresult = add(4, 6)\nprint(result)  # 10\n```\n'
+          '• `return` sends a value back to your code (unlike `print()`, which only displays text).\n'
+          '• Use `*args` for any number of positional arguments and `**kwargs` for keyword arguments.';
+    }
+    if (p.contains('class') || p.contains('oop') || p.contains('object') || p.contains('inherit') || p.contains('super(') || p.contains('__init__')) {
+      return 'Hey $name! **Object-Oriented Programming (OOP)** organizes data + behavior into blueprints called classes:\n\n'
+          '```python\nclass Animal:\n    def __init__(self, name):\n        self.name = name\n\nclass Dog(Animal):\n    def speak(self):\n        return f"{self.name} says Woof!"\n\npet = Dog("Buddy")\nprint(pet.speak())\n```\n'
+          '• `__init__` initializes each new instance.\n'
+          '• `self` points to that specific object.\n'
+          '• `super().__init__(...)` reuses the parent setup.';
+    }
+    if (p.contains('lambda')) {
+      return 'Hey $name! A **`lambda`** is a compact single-expression anonymous function:\n\n'
+          '```python\npairs = [("b", 2), ("a", 1)]\nprint(sorted(pairs, key=lambda item: item[1]))\n# [(\'a\', 1), (\'b\', 2)]\n```\n'
+          'Great for short sorting keys or quick inline transforms; use `def` for multi-line logic.';
+    }
+    if (p.contains('async') || p.contains('await') || p.contains('thread') || p.contains('multiprocess') || p.contains('gil')) {
+      return 'Hey $name! Choose Python concurrency by task type:\n\n'
+          '• **`asyncio` (`async def` / `await`)**: Best for many concurrent network/API waits.\n'
+          '• **`threading`**: Good for blocking I/O libraries (threads share RAM; GIL restricts pure CPU math).\n'
+          '• **`multiprocessing`**: True parallel CPU cores, bypassing the GIL.\n\n'
+          '```python\nimport asyncio\nasync def task():\n    await asyncio.sleep(0.1)\n    return "Done!"\nprint(asyncio.run(task()))\n```';
+    }
+    if (p.contains('generator') || p.contains('yield') || p.contains('iterator')) {
+      return 'Hey $name! **Generators** use `yield` to produce one value at a time lazily, saving memory:\n\n'
+          '```python\ndef count_up(n):\n    for i in range(1, n + 1):\n        yield i\n\nprint(list(count_up(4)))  # [1, 2, 3, 4]\n```';
+    }
+    if (p.contains('try') || p.contains('except') || p.contains('exception')) {
+      return 'Hey $name! Handle runtime errors gracefully with **`try / except / finally`**:\n\n'
+          '```python\ntry:\n    num = int("42")\nexcept ValueError:\n    print("Invalid number!")\nelse:\n    print("Parsed:", num)\nfinally:\n    print("Always runs")\n```';
+    }
+    if (p.contains('file') || p.contains('open(') || p.contains('read') && p.contains('write')) {
+      return 'Hey $name! Always use `with open(...)` so files close automatically:\n\n'
+          '```python\nwith open("notes.txt", "w") as f:\n    f.write("Hello Python!\\n")\n\nwith open("notes.txt", "r") as f:\n    print(f.read())\n```\n'
+          'Modes: `"r"` read, `"w"` overwrite, `"a"` append.';
+    }
+    if (p.contains('json') || p.contains('csv') || p.contains('regex')) {
+      return 'Hey $name! Python\'s standard library handles `json`, `csv`, and `re` (regex) cleanly:\n\n'
+          '```python\nimport json, re\ndata = json.loads(\'{"xp": 50}\')\ndigits = re.findall(r"\\d+", "Room 204")\nprint(data["xp"], digits)  # 50 [\'204\']\n```';
+    }
+    if (p.contains('sqlite') || p.contains('database') || p.contains('sql')) {
+      return 'Hey $name! Python includes **`sqlite3`** built in — always use `?` placeholders to stay safe from SQL injection:\n\n'
+          '```python\nimport sqlite3\nconn = sqlite3.connect(":memory:")\nconn.execute("CREATE TABLE users (name TEXT)")\nconn.execute("INSERT INTO users VALUES (?)", ("Asha",))\nprint(conn.execute("SELECT * FROM users").fetchall())\n```';
+    }
+    if (p.contains('f-string') || p.contains('format') || p.contains('slice') || p.contains('reverse') && p.contains('string')) {
+      return 'Hey $name! Clean Python string tricks:\n\n'
+          '```python\nword = "Python"\nprint(f"Hello, {word}!")  # f-string\nprint(word[0:3])          # Slice: Pyt\nprint(word[::-1])         # Reverse: nohtyP\n```';
+    }
+    if (p.contains('fibonacci') || p.contains('factorial') || p.contains('palindrome') || p.contains('prime')) {
+      if (p.contains('fibonacci')) {
+        return 'Hey $name! Clean iterative **Fibonacci** in Python:\n\n```python\ndef fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        print(a, end=" ")\n        a, b = b, a + b\nfib(6)  # 0 1 1 2 3 5\n```';
+      }
+      if (p.contains('factorial')) {
+        return 'Hey $name! Clean **Factorial** in Python:\n\n```python\ndef factorial(n):\n    res = 1\n    for i in range(2, n + 1):\n        res *= i\n    return res\nprint(factorial(5))  # 120\n```';
+      }
+      if (p.contains('palindrome')) {
+        return 'Hey $name! Clean **Palindrome** check using slicing `[::-1]`:\n\n```python\ndef is_palindrome(s):\n    s = s.lower().strip()\n    return s == s[::-1]\nprint(is_palindrome("Level"))  # True\n```';
+      }
+      if (p.contains('prime')) {
+        return 'Hey $name! Efficient **Prime Number** check in Python:\n\n```python\ndef is_prime(n):\n    if n < 2: return False\n    for i in range(2, int(n ** 0.5) + 1):\n        if n % i == 0: return False\n    return True\nprint(is_prime(17))  # True\n```';
+      }
+    }
+    if (p.contains('sort') || p.contains('sorted')) {
+      return 'Hey $name! Sorting in Python:\n\n'
+          '• `sorted(items)` returns a **new** sorted list without changing the original.\n'
+          '• `items.sort()` modifies the list in place.\n'
+          '```python\nnums = [5, 2, 9]\nprint(sorted(nums, reverse=True))  # [9, 5, 2]\n```';
+    }
+    if (p.contains('pip') || p.contains('venv') || p.contains('virtual env')) {
+      return 'Hey $name! Isolate project dependencies with **`venv`** and **`pip`**:\n\n'
+          '```bash\npython -m venv .venv\n# Activate, then install packages:\npip install requests\npip freeze > requirements.txt\n```';
+    }
+    if (p.contains('pytest') || p.contains('unittest') || p.contains('assert')) {
+      return 'Hey $name! Write clean automated tests with **`assert`** and **`pytest`**:\n\n'
+          '```python\ndef double(x): return x * 2\n\ndef test_double():\n    assert double(4) == 8\n```';
+    }
+    return null;
   }
 
   /// Analyzes arbitrary code and returns a debug breakdown with suggested fix.
