@@ -50,6 +50,51 @@ class PracticalItem {
   );
 }
 
+class SubTopicItem {
+  const SubTopicItem({
+    required this.id,
+    required this.title,
+    required this.kind,
+    required this.concept,
+    required this.workings,
+    required this.demoCode,
+    required this.demoOutput,
+    this.trainingQuestion,
+    this.trainingOptions = const [],
+    this.trainingAnswer,
+    this.trainingHint,
+    this.levelTag = 'All',
+  });
+
+  final String id;
+  final String title;
+  final String kind;
+  final String concept;
+  final String workings;
+  final String demoCode;
+  final String demoOutput;
+  final String? trainingQuestion;
+  final List<String> trainingOptions;
+  final String? trainingAnswer;
+  final String? trainingHint;
+  final String levelTag;
+
+  factory SubTopicItem.fromJson(Map<String, dynamic> json) => SubTopicItem(
+    id: _requiredString(json, 'id'),
+    title: _requiredString(json, 'title'),
+    kind: json['kind'] as String? ?? 'concept',
+    concept: json['concept'] as String? ?? '',
+    workings: json['workings'] as String? ?? '',
+    demoCode: json['demoCode'] as String? ?? '',
+    demoOutput: json['demoOutput'] as String? ?? '',
+    trainingQuestion: json['trainingQuestion'] as String?,
+    trainingOptions: _stringList(json['trainingOptions']),
+    trainingAnswer: json['trainingAnswer'] as String?,
+    trainingHint: json['trainingHint'] as String?,
+    levelTag: json['levelTag'] as String? ?? 'All',
+  );
+}
+
 class ContentTask {
   const ContentTask({
     required this.id,
@@ -61,6 +106,7 @@ class ContentTask {
     required this.examples,
     required this.practicals,
     required this.project,
+    this.subTopics = const [],
     this.stageId = 'stage-1',
     this.subtitle = '',
   });
@@ -74,6 +120,7 @@ class ContentTask {
   final List<Map<String, String>> examples;
   final List<PracticalItem> practicals;
   final Map<String, dynamic> project;
+  final List<SubTopicItem> subTopics;
   final String stageId;
   final String subtitle;
 
@@ -98,6 +145,9 @@ class ContentTask {
         .map((item) => PracticalItem.fromJson(item as Map<String, dynamic>))
         .toList(growable: false),
     project: Map<String, dynamic>.from((json['project'] as Map?) ?? const {}),
+    subTopics: (json['subTopics'] as List? ?? const [])
+        .map((item) => SubTopicItem.fromJson(item as Map<String, dynamic>))
+        .toList(growable: false),
     stageId: json['stageId'] as String? ?? 'stage-1',
     subtitle: json['subtitle'] as String? ?? '',
   );

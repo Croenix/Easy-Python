@@ -41,6 +41,24 @@ void main() {
     expect(pack.tasks.first.practicals.first.type, 'multipleChoice');
     expect(pack.tasks.first.project['steps'], isA<List>());
     expect(pack.guides['L1-01']?.friendProblem, contains('{name}'));
+
+    // Every subject has at least 10 sub-topics with concept, workings, demo, and training
+    for (final task in pack.tasks) {
+      expect(
+        task.subTopics.length,
+        greaterThanOrEqualTo(10),
+        reason: '${task.id} should have at least 10 sub-topics',
+      );
+      for (final sub in task.subTopics) {
+        expect(sub.concept.trim(), isNotEmpty);
+        expect(sub.workings.trim(), isNotEmpty);
+        expect(sub.demoCode.trim(), isNotEmpty);
+        expect(sub.demoOutput.trim(), isNotEmpty);
+        expect(sub.trainingQuestion?.trim(), isNotEmpty);
+        expect(sub.trainingOptions.length, greaterThanOrEqualTo(2));
+        expect(sub.trainingAnswer?.trim(), isNotEmpty);
+      }
+    }
   });
 
   test('rejects unsupported content pack schemas', () {
