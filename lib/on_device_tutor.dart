@@ -11,7 +11,11 @@ import 'model_manager.dart';
 import 'prompt_templates.dart';
 import 'python_teaching_mode.dart';
 
+typedef DeviceMemoryInfo = ({int freeRamBytes, int totalRamBytes});
+
 abstract interface class TutorModel {
+  Future<bool> isLoaded();
+  Future<DeviceMemoryInfo?> detectMemory();
   Future<void> load(String modelPath);
   Stream<String> generate({
     required String systemPrompt,
@@ -19,23 +23,75 @@ abstract interface class TutorModel {
     required int maxTokens,
     required double temperature,
   });
+  Future<void> stop();
   Future<void> unload();
 }
 
+/// Manages the single native llama.cpp controller safely so Pigeon FlutterApi
+/// callbacks are never overwritten by temporary probe controllers or torn down
+/// while another tutor view still uses the loaded model.
 class LlamaCppTutorModel implements TutorModel {
   LlamaCppTutorModel({LlamaController? controller})
-    : _controller = controller ?? LlamaController();
+    : _injectedController = controller;
 
-  LlamaController _controller;
+  static LlamaController? _sharedController;
+  static String? _loadedPath;
+
+  final LlamaController? _injectedController;
+
+  LlamaController get _controller =>
+      _injectedController ?? (_sharedController ??= LlamaController());
+
+  @override
+  Future<bool> isLoaded() async {
+    try {
+      return await _controller.isModelLoaded();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<DeviceMemoryInfo?> detectMemory() async {
+    try {
+      final info = await _controller.detectGpu();
+      return (
+        freeRamBytes: info.freeRamBytes,
+        totalRamBytes: info.deviceLocalMemoryBytes,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<void> load(String modelPath) async {
-    await _controller.loadModel(
-      modelPath: modelPath,
-      threads: 4,
-      contextSize: 2048,
-      gpuLayers: 0,
-    );
+    if (await _controller.isModelLoaded()) {
+      if (_loadedPath == modelPath) return;
+      await _controller.dispose();
+      if (_injectedController == null) {
+        _sharedController = LlamaController();
+      }
+      _loadedPath = null;
+    }
+
+    try {
+      await _controller.loadModel(
+        modelPath: modelPath,
+        threads: 4,
+        contextSize: 2048,
+        gpuLayers: 0,
+      );
+    } catch (_) {
+      // Retry with conservative context/threads for tighter mobile memory budgets.
+      await _controller.loadModel(
+        modelPath: modelPath,
+        threads: 2,
+        contextSize: 1024,
+        gpuLayers: 0,
+      );
+    }
+    _loadedPath = modelPath;
   }
 
   @override
@@ -58,24 +114,32 @@ class LlamaCppTutorModel implements TutorModel {
   );
 
   @override
+  Future<void> stop() async {
+    try {
+      await _controller.stop();
+    } catch (_) {}
+  }
+
+  @override
   Future<void> unload() async {
-    await _controller.dispose();
-    _controller = LlamaController();
+    _loadedPath = null;
+    try {
+      await _controller.dispose();
+    } catch (_) {}
+    if (_injectedController == null) {
+      _sharedController = LlamaController();
+    }
   }
 }
 
-/// Hybrid online + offline Python tutor runtime.
-/// Uses online AI (Gemini / OpenAI / Groq or live Python Q&A lookup) when
-/// connected, and falls back smoothly to the on-device LLM or offline Python
-/// knowledge engine.
+/// 100% Local AI Python Tutor backed by the on-device GGUF LLM (llama_flutter_android)
+/// when available and our built-in local Python knowledge & debugging engine.
+/// Zero external API keys or third-party AI APIs required — works identically online and offline.
 class OnDeviceTutor {
   OnDeviceTutor({
     TutorModel? model,
     ModelManager? manager,
     PythonTeachingMode? teachingMode,
-    this.onlineEnabled = true,
-    this.onlineProvider = 'gemini',
-    this.onlineApiKey = '',
   }) : _model = model ?? LlamaCppTutorModel(),
        _manager = manager ?? ModelManager(),
        _teachingMode = teachingMode ?? const PythonTeachingMode();
@@ -86,21 +150,36 @@ class OnDeviceTutor {
   bool _ready = false;
   ModelSpec? selectedModel;
 
-  bool onlineEnabled;
-  String onlineProvider;
-  String onlineApiKey;
-  String lastAnswerSource = 'Offline Engine';
+  String lastAnswerSource = 'Local Python Engine';
+  String? lastModelError;
 
   bool get isReady => _ready;
 
   String get activeModeLabel {
-    if (onlineEnabled && onlineApiKey.trim().isNotEmpty) {
-      return '${onlineProvider.toUpperCase()} Online + Offline';
-    }
-    if (_ready && onlineEnabled) return 'Online + On-Device LLM';
     if (_ready) return 'On-Device AI Model';
-    if (onlineEnabled) return 'Hybrid · Online + Offline';
-    return 'Offline Python Engine';
+    return 'Local Python Engine';
+  }
+
+  /// Automatically activates an already-loaded native LLM or loads a verified
+  /// local GGUF file from disk without touching the network.
+  Future<bool> tryAutoLoadLocalModel() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      if (await _model.isLoaded()) {
+        _ready = true;
+        return true;
+      }
+      final cached = await _manager.findCachedModel();
+      if (cached == null) return false;
+      selectedModel = cached.$1;
+      await _model.load(cached.$2.path);
+      _ready = true;
+      lastModelError = null;
+      return true;
+    } catch (error) {
+      lastModelError = error.toString();
+      return false;
+    }
   }
 
   Future<void> prepare({
@@ -113,32 +192,33 @@ class OnDeviceTutor {
       );
     }
     try {
-      final probe = LlamaController();
-      final device = await probe.detectGpu();
-      await probe.dispose();
-      if (device.freeRamBytes > 0 && device.freeRamBytes < 600 * 1024 * 1024) {
+      // Probe RAM on the SAME controller (never dispose a throwaway controller!).
+      final memory = await _model.detectMemory();
+      final freeRam = memory?.freeRamBytes ?? 0;
+      if (freeRam > 0 && freeRam < 450 * 1024 * 1024) {
         throw StateError(
-          'This phone has too little free memory (${(device.freeRamBytes / (1024 * 1024)).round()} MB) for on-device inference.',
+          'This phone has too little free memory (${(freeRam / (1024 * 1024)).round()} MB) for on-device inference.',
         );
       }
-      final totalRam = device.deviceLocalMemoryBytes > 0
-          ? device.deviceLocalMemoryBytes
-          : (device.freeRamBytes > 0
-                ? device.freeRamBytes
-                : 4 * 1024 * 1024 * 1024);
+      final totalRam = (memory?.totalRamBytes ?? 0) > 0
+          ? memory!.totalRamBytes
+          : (freeRam > 0 ? freeRam : 4 * 1024 * 1024 * 1024);
       selectedModel = totalRam < 4 * 1024 * 1024 * 1024
           ? ModelCatalog.lowMemory
           : ModelCatalog.standard;
+
       final file = await _manager.download(
         selectedModel!,
         onProgress: onProgress,
       );
       await _model.load(file.path);
       _ready = true;
+      lastModelError = null;
     } catch (error) {
+      lastModelError = error.toString();
       throw StateError(
         'Could not prepare the on-device Python buddy. Connect once to download '
-        'the selected model, check available storage and memory, then retry. $error',
+        'the model, check available storage and memory, then retry. $error',
       );
     }
   }
@@ -175,44 +255,48 @@ class OnDeviceTutor {
       return;
     }
 
-    // 1. Try Online AI (configured Gemini / OpenAI / Groq key)
-    if (onlineEnabled && !kIsWeb && onlineApiKey.trim().isNotEmpty) {
-      final onlineReply = await _askOnlineAiProvider(
-        question: question,
-        level: level,
-        module: module,
-        customInstructions: customInstructions,
-        retrievedContext: retrievedLessonContext,
-        recentConversation: recentConversation,
-        learnerName: learnerName,
-        buddyName: buddyName,
-        language: language,
-        skillLevel: skillLevel,
-      );
-      if (onlineReply != null && onlineReply.trim().isNotEmpty) {
-        lastAnswerSource = 'Online AI';
-        yield* _streamText(onlineReply);
-        return;
+    // 1. Check/activate On-Device GGUF LLM if already loaded or cached on disk
+    if (!_ready) {
+      if (await _model.isLoaded()) {
+        _ready = true;
+      } else if (!kIsWeb && Platform.isAndroid) {
+        await tryAutoLoadLocalModel();
       }
     }
 
-    // 2. Try On-Device LLM if downloaded & active
     if (_ready) {
       final concepts = unlockedConcepts.isEmpty
           ? 'None yet; use only the Introduction task.'
-          : unlockedConcepts.join(', ');
+          : unlockedConcepts.take(8).join(', ');
       final preference = customInstructions.trim().isEmpty
           ? 'Warm, concise, beginner-friendly.'
           : customInstructions.trim();
+      final clippedContext = retrievedLessonContext.length > 1000
+          ? retrievedLessonContext.substring(0, 1000)
+          : retrievedLessonContext;
+      final clippedHistory = recentConversation.length > 4
+          ? recentConversation.sublist(recentConversation.length - 4)
+          : recentConversation;
+      final codeContext = (editorCode ?? '').trim().isNotEmpty
+          ? '\nActive editor code:\n```python\n${editorCode!.trim()}\n```'
+          : '';
+      final outputContext = (terminalOutput ?? '').trim().isNotEmpty
+          ? '\nLatest output:\n${terminalOutput!.trim()}'
+          : '';
+      // Append /no_think for Qwen3 small GGUF models so tokens stream immediately.
+      final noThinkSuffix = selectedModel?.id == ModelCatalog.lowMemory.id
+          ? '\n/no_think'
+          : '';
       final prompt =
-          '''Current User Progress: Level $level, Module $module.
-Unlocked Concepts: $concepts.
-Learner: $learnerName. Buddy: $buddyName.
-Attempt: $attempt. Prepared lesson example: $preparedExample.
-Retrieved lesson chunks: $retrievedLessonContext
-Recent conversation: ${recentConversation.join('\n')}
-Learner Preference: $preference.
-User Submission/Question: $question''';
+          '''Module: $module (Level $level)
+Unlocked: $concepts
+Learner: $learnerName | Attempt: $attempt
+Example: $preparedExample
+Lesson context: $clippedContext$codeContext$outputContext
+Recent chat: ${clippedHistory.join('\n')}
+Preference: $preference
+Question: $question$noThinkSuffix''';
+
       final raw = StringBuffer();
       var yieldedLength = 0;
       try {
@@ -226,32 +310,36 @@ User Submission/Question: $question''';
                     learnerPreference: preference,
                   ),
                   userPrompt: prompt,
-                  maxTokens: 260,
+                  maxTokens: 320,
                   temperature: .4,
                 )
-                .timeout(const Duration(seconds: 12))) {
+                .timeout(const Duration(seconds: 45))) {
           raw.write(token);
-          final partial = _messagePrefix(raw.toString());
-          if (partial.length > yieldedLength) {
+          final readable = _extractStreamableText(raw.toString());
+          if (readable.length > yieldedLength) {
             lastAnswerSource = 'On-Device LLM';
-            yield partial.substring(yieldedLength);
-            yieldedLength = partial.length;
+            yield readable.substring(yieldedLength);
+            yieldedLength = readable.length;
           }
         }
-        final decoded = jsonDecode(raw.toString()) as Map<String, dynamic>;
-        final message = decoded['message'];
-        if (message is String && message.trim().isNotEmpty) {
+        final finalClean = _finalizeLlmOutput(raw.toString());
+        if (finalClean.isNotEmpty) {
           lastAnswerSource = 'On-Device LLM';
-          if (yieldedLength == 0) yield message;
+          if (yieldedLength == 0) {
+            yield finalClean;
+          } else if (finalClean.length > yieldedLength) {
+            yield finalClean.substring(yieldedLength);
+          }
           return;
         }
-      } catch (_) {
+      } catch (error) {
+        lastModelError = error.toString();
         if (yieldedLength > 0) return;
       }
     }
 
-    // 3. Evaluate upgraded Offline Python Engine (216 sub-topics + error analyzer)
-    final offlineReply = _teachingMode.generateResponse(
+    // 2. Built-in Local Python Engine (topics + debugger + error analyzer)
+    final localReply = _teachingMode.generateResponse(
       prompt: question,
       userName: learnerName,
       currentTopic: module,
@@ -263,21 +351,57 @@ User Submission/Question: $question''';
       skillLevel: skillLevel,
     );
 
-    final isGenericOffline = offlineReply.contains('toggle **Online Lookup**');
+    lastAnswerSource = 'Local Python Engine';
+    yield* _streamText(localReply);
+  }
 
-    // 4. If online without API key and query is broader/not directly matched offline,
-    // fetch live Python Q&A from StackOverflow Python API cleanly!
-    if (onlineEnabled && !kIsWeb && isGenericOffline) {
-      final onlineQa = await _lookupOnlinePythonQa(question, learnerName);
-      if (onlineQa != null && onlineQa.trim().isNotEmpty) {
-        lastAnswerSource = 'Online Python Q&A';
-        yield* _streamText(onlineQa);
-        return;
+  /// Streams clean human-readable output progressively whether the local GGUF
+  /// replies in plain Markdown or JSON (`{"message": ...}`), while hiding
+  /// incomplete `<think>...</think>` blocks.
+  String _extractStreamableText(String rawValue) {
+    final stripped = _stripThinkBlocks(rawValue);
+    final trimmed = stripped.trimLeft();
+    if (trimmed.isEmpty) return '';
+    // Hold briefly while model might be emitting a `<think>` opening tag or JSON prefix
+    if (trimmed.startsWith('<') && !trimmed.contains('>')) return '';
+    if (trimmed.startsWith('{') || trimmed.startsWith('```json')) {
+      return _messagePrefix(trimmed);
+    }
+    return stripped;
+  }
+
+  String _finalizeLlmOutput(String rawValue) {
+    final stripped = _stripThinkBlocks(rawValue).trim();
+    if (stripped.isEmpty) return '';
+    final jsonCandidate = stripped
+        .replaceFirst(RegExp(r'^```json\s*', caseSensitive: false), '')
+        .replaceFirst(RegExp(r'^```\s*'), '')
+        .replaceFirst(RegExp(r'\s*```$'), '')
+        .trim();
+    if (jsonCandidate.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(jsonCandidate);
+        if (decoded is Map<String, dynamic> && decoded['message'] is String) {
+          return (decoded['message'] as String).trim();
+        }
+      } catch (_) {
+        final partial = _messagePrefix(jsonCandidate).trim();
+        if (partial.isNotEmpty) return partial;
       }
     }
+    return stripped;
+  }
 
-    lastAnswerSource = 'Offline Knowledge';
-    yield* _streamText(offlineReply);
+  String _stripThinkBlocks(String input) {
+    var out = input.replaceAll(
+      RegExp(r'<think>[\s\S]*?</think>\s*', caseSensitive: false),
+      '',
+    );
+    final openIdx = out.toLowerCase().indexOf('<think>');
+    if (openIdx != -1) {
+      out = out.substring(0, openIdx);
+    }
+    return out;
   }
 
   Stream<String> _streamText(String text) async* {
@@ -290,213 +414,14 @@ User Submission/Question: $question''';
     }
   }
 
-  Future<String?> _askOnlineAiProvider({
-    required String question,
-    required int level,
-    required String module,
-    required String customInstructions,
-    required String retrievedContext,
-    required List<String> recentConversation,
-    required String learnerName,
-    required String buddyName,
-    required String language,
-    String? skillLevel,
-  }) async {
-    final key = onlineApiKey.trim();
-    if (key.isEmpty) return null;
-
-    final systemMsg =
-        'You are $buddyName, a concise, friendly Python programming tutor for $learnerName '
-        '(Skill level: ${skillLevel ?? 'Level $level'}, Current module: $module). '
-        'Only answer questions related to Python programming, debugging, libraries, algorithms, or software engineering. '
-        'If the user asks something completely unrelated to programming, politely steer back to Python. '
-        'Reply in $language. Keep explanations clear, concise, and include a short Python code example when helpful. '
-        '${customInstructions.trim()}';
-
-    final userMsg = [
-      if (retrievedContext.trim().isNotEmpty)
-        'Course context:\n$retrievedContext',
-      if (recentConversation.isNotEmpty)
-        'Recent chat:\n${recentConversation.join('\n')}',
-      'Question:\n$question',
-    ].join('\n\n');
-
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
-    try {
-      if (onlineProvider == 'gemini') {
-        final uri = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key',
-        );
-        final req = await client.postUrl(uri);
-        req.headers.contentType = ContentType.json;
-        req.write(
-          jsonEncode({
-            'systemInstruction': {
-              'parts': [
-                {'text': systemMsg},
-              ],
-            },
-            'contents': [
-              {
-                'role': 'user',
-                'parts': [
-                  {'text': userMsg},
-                ],
-              },
-            ],
-            'generationConfig': {'temperature': 0.35, 'maxOutputTokens': 650},
-          }),
-        );
-        final res = await req.close().timeout(const Duration(seconds: 12));
-        final body = await res.transform(utf8.decoder).join();
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          final json = jsonDecode(body) as Map<String, dynamic>;
-          final candidates = json['candidates'] as List?;
-          if (candidates != null && candidates.isNotEmpty) {
-            final parts =
-                (candidates.first['content']?['parts'] as List?) ?? const [];
-            if (parts.isNotEmpty) {
-              return parts.first['text'] as String?;
-            }
-          }
-        }
-      } else {
-        final isGroq = onlineProvider == 'groq';
-        final endpoint = isGroq
-            ? 'https://api.groq.com/openai/v1/chat/completions'
-            : 'https://api.openai.com/v1/chat/completions';
-        final model = isGroq ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini';
-        final req = await client.postUrl(Uri.parse(endpoint));
-        req.headers.contentType = ContentType.json;
-        req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $key');
-        req.write(
-          jsonEncode({
-            'model': model,
-            'messages': [
-              {'role': 'system', 'content': systemMsg},
-              {'role': 'user', 'content': userMsg},
-            ],
-            'temperature': 0.35,
-            'max_tokens': 650,
-          }),
-        );
-        final res = await req.close().timeout(const Duration(seconds: 12));
-        final body = await res.transform(utf8.decoder).join();
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          final json = jsonDecode(body) as Map<String, dynamic>;
-          final choices = json['choices'] as List?;
-          if (choices != null && choices.isNotEmpty) {
-            return choices.first['message']?['content'] as String?;
-          }
-        }
-      }
-    } catch (_) {
-      return null;
-    } finally {
-      client.close(force: true);
-    }
-    return null;
-  }
-
-  Future<String?> _lookupOnlinePythonQa(String question, String learnerName) async {
-    final cleanQ = question
-        .replaceAll(RegExp(r'[^\w\s\.\-\+\*]'), ' ')
-        .trim();
-    if (cleanQ.isEmpty) return null;
-
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-    try {
-      final searchUri = Uri.https('api.stackexchange.com', '/2.3/search/advanced', {
-        'order': 'desc',
-        'sort': 'relevance',
-        'q': cleanQ,
-        'tagged': 'python',
-        'accepted': 'True',
-        'site': 'stackoverflow',
-        'pagesize': '2',
-      });
-      final req = await client.getUrl(searchUri);
-      req.headers.set(HttpHeaders.userAgentHeader, 'EasyPython/1.0');
-      final res = await req.close().timeout(const Duration(seconds: 7));
-      final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode != 200) return null;
-
-      final data = jsonDecode(body) as Map<String, dynamic>;
-      final items = data['items'] as List?;
-      if (items == null || items.isEmpty) return null;
-
-      final topQ = items.first as Map<String, dynamic>;
-      final qId = topQ['question_id'];
-      final qTitle = _unescapeHtml(topQ['title'] as String? ?? '');
-      if (qId == null) return null;
-
-      final ansUri = Uri.https(
-        'api.stackexchange.com',
-        '/2.3/questions/$qId/answers',
-        {
-          'order': 'desc',
-          'sort': 'votes',
-          'site': 'stackoverflow',
-          'filter': 'withbody',
-          'pagesize': '1',
-        },
-      );
-      final ansReq = await client.getUrl(ansUri);
-      ansReq.headers.set(HttpHeaders.userAgentHeader, 'EasyPython/1.0');
-      final ansRes = await ansReq.close().timeout(const Duration(seconds: 7));
-      final ansBody = await ansRes.transform(utf8.decoder).join();
-      if (ansRes.statusCode != 200) return null;
-
-      final ansData = jsonDecode(ansBody) as Map<String, dynamic>;
-      final ansItems = ansData['items'] as List?;
-      if (ansItems == null || ansItems.isEmpty) return null;
-
-      final htmlBody = ansItems.first['body'] as String? ?? '';
-      final formatted = _stripHtmlToMarkdown(htmlBody);
-      if (formatted.trim().isEmpty) return null;
-
-      final truncated = formatted.length > 900
-          ? '${formatted.substring(0, 900).trim()}...'
-          : formatted.trim();
-      return 'Hey $learnerName! From **Online Python Q&A** (*$qTitle*):\n\n$truncated';
-    } catch (_) {
-      return null;
-    } finally {
-      client.close(force: true);
-    }
-  }
-
-  String _stripHtmlToMarkdown(String html) {
-    var s = html
-        .replaceAll(RegExp(r'<pre[^>]*><code[^>]*>'), '\n```python\n')
-        .replaceAll('</code></pre>', '\n```\n')
-        .replaceAll(RegExp(r'<code[^>]*>'), '`')
-        .replaceAll('</code>', '`')
-        .replaceAll(RegExp(r'<li[^>]*>'), '\n• ')
-        .replaceAll(RegExp(r'<br\s*/?>|</p>|</h\d>'), '\n')
-        .replaceAll(RegExp(r'<[^>]+>'), '');
-    s = _unescapeHtml(s);
-    return s.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
-  }
-
-  String _unescapeHtml(String input) => input
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&amp;', '&')
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>');
-
+  /// Stops active generation without destroying the shared native model so
+  /// switching between Tutor and IDE AI keeps the GGUF model loaded.
   Future<void> close() async {
-    if (Platform.isAndroid && !_ready) {
-      await _model.unload();
-    } else {
-      await unload();
-    }
+    await _model.stop();
     _manager.close();
   }
 
   Future<void> unload() async {
-    if (!_ready) return;
     _ready = false;
     await _model.unload();
   }

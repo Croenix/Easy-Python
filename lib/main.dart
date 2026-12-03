@@ -248,9 +248,6 @@ class LearnerState extends ChangeNotifier {
   String language = 'English';
   String buddyName = 'Python Coach';
   String tutorInstructions = '';
-  bool onlineTutorEnabled = true;
-  String onlineTutorProvider = 'gemini';
-  String onlineTutorApiKey = '';
   String selectedStage4Track = 'web';
   final Set<String> quickReviewTasks = {};
   final adaptation = PersonalizationState();
@@ -266,11 +263,28 @@ class LearnerState extends ChangeNotifier {
   final Set<String> answeredPracticalQuestions = {};
   final Set<String> passedPracticalQuestions = {};
   final Set<String> completedExercises = {};
+  final Set<String> completedProjects = {};
   final Set<String> seenReviews = {};
   final Map<String, int> failures = {};
 
   bool get isBeginnerProfile =>
       pythonLevel == 'New to Python' || pythonLevel == 'Beginner';
+
+  int get personalizedStartStageNumber =>
+      PersonalizationEngine.startStageForLevel(pythonLevel);
+
+  /// Filters the syllabus to match the learner's onboarding Python knowledge
+  /// unless [includeEarlier] is explicitly enabled.
+  List<CourseStage> customizedStages(
+    List<CourseStage> allStages, {
+    bool includeEarlier = false,
+  }) {
+    if (includeEarlier) return allStages;
+    final minStage = personalizedStartStageNumber;
+    final filtered =
+        allStages.where((s) => s.stageNumber >= minStage).toList();
+    return filtered.isNotEmpty ? filtered : allStages;
+  }
 
   String get recommendedStageId {
     final stageNum = PersonalizationEngine.startStageForLevel(pythonLevel);
@@ -286,8 +300,8 @@ class LearnerState extends ChangeNotifier {
   }
 
   bool isTopicFinished(ContentTask task) {
-    if (completed.contains(task.id)) return true;
-    if (task.subTopics.isEmpty) return readLessons.contains(task.id);
+    if (completed.contains(task.id) || readLessons.contains(task.id)) return true;
+    if (task.subTopics.isEmpty) return false;
     return task.subTopics.every((s) => completedSubTopics.contains(s.id));
   }
 
@@ -437,9 +451,6 @@ class LearnerState extends ChangeNotifier {
           ? 'Python Coach'
           : savedBuddy;
       tutorInstructions = data['tutorInstructions'] as String? ?? '';
-      onlineTutorEnabled = data['onlineTutorEnabled'] as bool? ?? true;
-      onlineTutorProvider = data['onlineTutorProvider'] as String? ?? 'gemini';
-      onlineTutorApiKey = data['onlineTutorApiKey'] as String? ?? '';
       selectedStage4Track = data['selectedStage4Track'] as String? ?? 'web';
       quickReviewTasks.addAll(
         (data['quickReviewTasks'] as List? ?? []).cast<String>(),
@@ -479,6 +490,9 @@ class LearnerState extends ChangeNotifier {
       completedExercises.addAll(
         (data['completedExercises'] as List? ?? []).cast<String>(),
       );
+      completedProjects.addAll(
+        (data['completedProjects'] as List? ?? []).cast<String>(),
+      );
       seenReviews.addAll((data['seenReviews'] as List? ?? []).cast<String>());
       final rawFailures = data['failures'] as Map? ?? {};
       failures.addAll(
@@ -509,9 +523,6 @@ class LearnerState extends ChangeNotifier {
         'language': language,
         'buddyName': buddyName,
         'tutorInstructions': tutorInstructions,
-        'onlineTutorEnabled': onlineTutorEnabled,
-        'onlineTutorProvider': onlineTutorProvider,
-        'onlineTutorApiKey': onlineTutorApiKey,
         'selectedStage4Track': selectedStage4Track,
         'quickReviewTasks': quickReviewTasks.toList(),
         'difficulty': adaptation.difficulty,
@@ -531,6 +542,7 @@ class LearnerState extends ChangeNotifier {
         'answeredPracticalQuestions': answeredPracticalQuestions.toList(),
         'passedPracticalQuestions': passedPracticalQuestions.toList(),
         'completedExercises': completedExercises.toList(),
+        'completedProjects': completedProjects.toList(),
         'seenReviews': seenReviews.toList(),
         'failures': failures,
       }),
@@ -596,6 +608,88 @@ class LearnerState extends ChangeNotifier {
     return newlyDone;
   }
 
+  /// Marks the entire W3Schools chapter complete, unlocking post-topic Q&A
+  /// (or completing the task outright when [task.hasQna] is false).
+  Future<void> completeTopicChapter(ContentTask task) async {
+    final newlyRead = readLessons.add(task.id);
+    for (final sub in task.subTopics) {
+      completedSubTopics.add(sub.id);
+    }
+    if (!task.hasQna && completed.add(task.id)) {
+      final allT = activeContentPack?.tasks ?? const <ContentTask>[];
+      final idx = allT.indexWhere((t) => t.id == task.id);
+      if (idx >= selectedLesson && idx >= 0 && idx < allT.length - 1) {
+        selectedLesson = idx + 1;
+      }
+      xp += 20;
+    } else if (newlyRead) {
+      xp += 15;
+    }
+    _syncTaskCompletion(task.id);
+    _recordLearningDay();
+    await save();
+    notifyListeners();
+  }
+
+  static const _stage1Ids = [
+    'L1-01', 'L1-02', 'L1-03', 'L1-04', 'L1-05', 'L1-06', 'L1-07', 'L1-08',
+  ];
+  static const _stage2Ids = [
+    'L2-01', 'L2-02', 'L2-03', 'L2-04', 'L2-05',
+  ];
+
+  /// Configures skipped prior modules and starting topic from Python knowledge.
+  void applyKnowledgeSeed(String level) {
+    pythonLevel = level;
+    adaptation.difficulty = PersonalizationEngine.startingDifficulty(level);
+
+    // Clear previously auto-seeded review items if switching levels down.
+    for (final prev in quickReviewTasks) {
+      completed.remove(prev);
+      completedProjects.remove(prev);
+    }
+    quickReviewTasks.clear();
+
+    if (level == 'Advanced') {
+      final reviewIds = [..._stage1Ids, ..._stage2Ids];
+      quickReviewTasks.addAll(reviewIds);
+      completed.addAll(reviewIds);
+      completedProjects.addAll(reviewIds);
+      selectedLesson = 13; // Stage 3 Topic 14
+    } else if (level == 'Intermediate') {
+      quickReviewTasks.addAll(_stage1Ids);
+      completed.addAll(_stage1Ids);
+      completedProjects.addAll(_stage1Ids);
+      selectedLesson = 8; // Stage 2 Topic 9
+    } else {
+      selectedLesson = 0;
+    }
+  }
+
+  Future<void> completeProject(String projectId, {ContentTask? task}) async {
+    final newlyDone = completedProjects.add(projectId);
+    if (newlyDone) {
+      xp += 25;
+    }
+    if (task != null) {
+      readLessons.add(task.id);
+      for (final sub in task.subTopics) {
+        completedSubTopics.add(sub.id);
+      }
+      if (!task.hasQna && completed.add(task.id)) {
+        xp += 15;
+      }
+      final allT = activeContentPack?.tasks ?? const <ContentTask>[];
+      final idx = allT.indexWhere((t) => t.id == task.id);
+      if (idx >= selectedLesson && idx >= 0 && idx < allT.length - 1) {
+        selectedLesson = idx + 1;
+      }
+    }
+    _recordLearningDay();
+    await save();
+    notifyListeners();
+  }
+
   Future<void> applySkillProfile({
     String? newLevel,
     String? newLearningStyle,
@@ -603,24 +697,7 @@ class LearnerState extends ChangeNotifier {
     String? newHasCodedBefore,
   }) async {
     if (newLevel != null) {
-      pythonLevel = newLevel;
-      adaptation.difficulty = PersonalizationEngine.startingDifficulty(newLevel);
-      if (newLevel == 'Advanced') {
-        final reviewIds = [
-          'L1-01', 'L1-02', 'L1-03', 'L1-04', 'L1-05', 'L1-06', 'L1-07',
-          'L2-01', 'L2-02', 'L2-03', 'L2-04', 'L2-05',
-        ];
-        quickReviewTasks.addAll(reviewIds);
-        completed.addAll(reviewIds);
-        if (selectedLesson < 12) selectedLesson = 12;
-      } else if (newLevel == 'Intermediate') {
-        final reviewIds = [
-          'L1-01', 'L1-02', 'L1-03', 'L1-04', 'L1-05', 'L1-06', 'L1-07',
-        ];
-        quickReviewTasks.addAll(reviewIds);
-        completed.addAll(reviewIds);
-        if (selectedLesson < 7) selectedLesson = 7;
-      }
+      applyKnowledgeSeed(newLevel);
     }
     if (newLearningStyle != null) {
       learningStyle = newLearningStyle;
@@ -1071,19 +1148,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Starting point: ${learner.pythonLevel}',
+                            'Starting Stage: Stage ${learner.personalizedStartStageNumber} (${learner.pythonLevel})',
+                            style: TextStyle(
+                              color: context.appText,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Format: Learn 1 topic → Build its project → Next topic',
                             style: TextStyle(color: context.appText),
                           ),
                           Text(
-                            'Daily pace: ${learner.lessonsPerDay} lesson${learner.lessonsPerDay == 1 ? '' : 's'}',
+                            'Daily pace: ${learner.lessonsPerDay} step${learner.lessonsPerDay == 1 ? '' : 's'} (${learner.dailyTime})',
+                            style: TextStyle(color: context.appText),
+                          ),
+                          Text(
+                            'Focus Track: ${learner.goal}',
                             style: TextStyle(color: context.appText),
                           ),
                           Text(
                             'Estimated finish: ${learner.estimatedFinishDate.toLocal().toString().split(' ').first}',
-                            style: TextStyle(color: context.appText),
-                          ),
-                          Text(
-                            'Goal: ${learner.goal}',
                             style: TextStyle(color: context.appText),
                           ),
                           Text(
@@ -1172,46 +1257,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     widget.learner.username = enteredName.isEmpty ? 'friend' : enteredName;
     widget.learner.selectedStage4Track =
         PersonalizationEngine.defaultStage4TrackForGoal(widget.learner.goal);
-
-    final level = widget.learner.pythonLevel;
-
-    if (level == 'Advanced') {
-      final reviewIds = [
-        'L1-01',
-        'L1-02',
-        'L1-03',
-        'L1-04',
-        'L1-05',
-        'L1-06',
-        'L1-07',
-        'L2-01',
-        'L2-02',
-        'L2-03',
-        'L2-04',
-        'L2-05',
-      ];
-      widget.learner.quickReviewTasks.addAll(reviewIds);
-      widget.learner.completed.addAll(reviewIds);
-      widget.learner.selectedLesson = 12; // Stage 3 Topic 13 (0-indexed: 12)
-    } else if (level == 'Intermediate') {
-      final reviewIds = [
-        'L1-01',
-        'L1-02',
-        'L1-03',
-        'L1-04',
-        'L1-05',
-        'L1-06',
-        'L1-07',
-      ];
-      widget.learner.quickReviewTasks.addAll(reviewIds);
-      widget.learner.completed.addAll(reviewIds);
-      widget.learner.selectedLesson = 7; // Stage 2 Topic 8 (0-indexed: 7)
-    } else {
-      widget.learner.selectedLesson = 0;
-    }
-
-    widget.learner.adaptation.difficulty =
-        PersonalizationEngine.startingDifficulty(widget.learner.pythonLevel);
+    widget.learner.applyKnowledgeSeed(widget.learner.pythonLevel);
   }
 }
 
@@ -1450,6 +1496,7 @@ class _MainShellState extends State<MainShell> {
         onOpenLesson: (idx) => openLesson(idx),
         onOpenSubTopic: (lessonIdx, subIdx) =>
             openLesson(lessonIdx, initialSubTopicIndex: subIdx),
+        onAskTutor: (question) => openTutor(initialQuestion: question),
         onChanged: refresh,
       ),
       PythonIdeScreen(learnerName: widget.learner.name),
@@ -2518,11 +2565,13 @@ class PathScreen extends StatefulWidget {
     required this.learner,
     required this.onOpenLesson,
     this.onOpenSubTopic,
+    this.onAskTutor,
     this.onChanged,
   });
   final LearnerState learner;
   final ValueChanged<int> onOpenLesson;
   final void Function(int lessonIndex, int subTopicIndex)? onOpenSubTopic;
+  final ValueChanged<String>? onAskTutor;
   final VoidCallback? onChanged;
 
   @override
@@ -2535,10 +2584,7 @@ class _PathScreenState extends State<PathScreen>
   late final Animation<double> _pulseAnimation;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String _selectedStageId = 'all';
-
-  // Tracks which Subject cards are expanded to reveal their 10-20 sub-subjects
-  final Map<String, bool> _expandedTasks = {};
+  bool _showAllCatalog = false;
 
   @override
   void initState() {
@@ -2551,7 +2597,6 @@ class _PathScreenState extends State<PathScreen>
       parent: _pulseController,
       curve: Curves.easeInOut,
     );
-    _autoExpandActiveTask();
   }
 
   @override
@@ -2561,20 +2606,35 @@ class _PathScreenState extends State<PathScreen>
     super.dispose();
   }
 
-  void _autoExpandActiveTask() {
-    final allTasks = activeContentPack?.tasks ?? const <ContentTask>[];
-    final activeIdx = widget.learner.currentActiveRoadmapIndex;
-    if (activeIdx >= 0 && activeIdx < allTasks.length) {
-      _expandedTasks[allTasks[activeIdx].id] = true;
-    }
-  }
-
   void _openTopic(int lessonIdx, {int subTopicIdx = 0}) {
     if (widget.onOpenSubTopic != null) {
       widget.onOpenSubTopic!(lessonIdx, subTopicIdx);
     } else {
       widget.onOpenLesson(lessonIdx);
     }
+  }
+
+  Future<void> _openProject({
+    required String projectId,
+    required Map<String, dynamic> projectData,
+    ContentTask? parentTask,
+  }) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProjectWorkspaceScreen(
+          learner: widget.learner,
+          projectId: projectId,
+          projectData: projectData,
+          parentTask: parentTask,
+          onAskTutor: widget.onAskTutor,
+          onChanged: () {
+            widget.onChanged?.call();
+            if (mounted) setState(() {});
+          },
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   void _showSkillProfileSheet() {
@@ -2611,7 +2671,7 @@ class _PathScreenState extends State<PathScreen>
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Personalize Syllabus & Teaching',
+                      'Customize Course Outline',
                       style: TextStyle(
                         color: context.appText,
                         fontSize: 18,
@@ -2620,12 +2680,12 @@ class _PathScreenState extends State<PathScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Based on your onboarding details. Adjust anytime to simplify or jump ahead.',
+                      'Tailors your starting stage, skipped basics, and specialization track based on your Python knowledge.',
                       style: TextStyle(color: context.appMuted, fontSize: 12),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Skill Knowledge',
+                      'Python Knowledge Level',
                       style: TextStyle(
                         color: context.appText,
                         fontWeight: FontWeight.w800,
@@ -2718,8 +2778,7 @@ class _PathScreenState extends State<PathScreen>
                           );
                           if (!mounted) return;
                           setState(() {
-                            _selectedStageId = 'all';
-                            _autoExpandActiveTask();
+                            _showAllCatalog = false;
                           });
                           widget.onChanged?.call();
                           if (ctx.mounted) Navigator.pop(ctx);
@@ -2733,7 +2792,7 @@ class _PathScreenState extends State<PathScreen>
                           ),
                         ),
                         child: const Text(
-                          'Apply to Syllabus',
+                          'Update My Learning Path',
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -2748,67 +2807,96 @@ class _PathScreenState extends State<PathScreen>
     );
   }
 
+  bool _taskHasProject(ContentTask t) =>
+      (t.project['title'] as String? ?? '').trim().isNotEmpty;
+
+  /// Finds the next sequential step in Learn -> Project -> Learn -> Project order.
+  ({ContentTask task, int globalIndex, bool isProjectStep})? _nextSequentialStep(
+    List<CourseStage> visibleStages,
+    List<ContentTask> allTasks,
+  ) {
+    final visibleTasks = [for (final s in visibleStages) ...s.tasks];
+    for (final task in visibleTasks) {
+      final globalIdx = allTasks.indexWhere((t) => t.id == task.id);
+      final topicDone = widget.learner.isTopicFinished(task);
+      final projDone = widget.learner.completedProjects.contains(task.id);
+      if (!topicDone) {
+        return (task: task, globalIndex: globalIdx, isProjectStep: false);
+      }
+      if (!projDone && _taskHasProject(task)) {
+        return (task: task, globalIndex: globalIdx, isProjectStep: true);
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final stages = activeContentPack?.stages ?? const <CourseStage>[];
+    final allStages = activeContentPack?.stages ?? const <CourseStage>[];
     final allTasks = activeContentPack?.tasks ?? const <ContentTask>[];
-    final activeIndex = widget.learner.currentActiveRoadmapIndex;
-    final activeTask = (activeIndex >= 0 && activeIndex < allTasks.length)
-        ? allTasks[activeIndex]
-        : null;
-    final totalSubCount = widget.learner.totalSubTopicsCount;
-    final doneSubCount = widget.learner.completedSubTopicsTotal;
-    final overallProgress = totalSubCount > 0
-        ? (doneSubCount / totalSubCount).clamp(0.0, 1.0)
-        : widget.learner.overallRoadmapProgress;
+    final visibleStages = widget.learner.customizedStages(
+      allStages,
+      includeEarlier: _showAllCatalog,
+    );
+    final visibleTasks = [for (final s in visibleStages) ...s.tasks];
 
-    final filteredStages = stages.where((s) {
-      if (_selectedStageId == 'all') return true;
-      return s.id == _selectedStageId;
-    }).toList();
+    final doneTopics =
+        visibleTasks.where((t) => widget.learner.isTopicFinished(t)).length;
+    final totalProjCount = visibleTasks.where(_taskHasProject).length;
+    final doneProjCount = visibleTasks
+        .where(
+          (t) =>
+              _taskHasProject(t) &&
+              widget.learner.completedProjects.contains(t.id),
+        )
+        .length;
+    final totalSteps = visibleTasks.length + totalProjCount;
+    final doneSteps = doneTopics + doneProjCount;
+    final pathProgress =
+        totalSteps > 0 ? (doneSteps / totalSteps).clamp(0.0, 1.0) : 0.0;
+
+    final nextStep = _nextSequentialStep(visibleStages, allTasks);
+    final skippedCount = allStages.length -
+        widget.learner.customizedStages(allStages, includeEarlier: false).length;
 
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 40),
         children: [
-          _buildHeader(context, allTasks.length, totalSubCount),
+          _buildHeader(context, visibleTasks.length, totalProjCount),
           const SizedBox(height: 12),
 
-          // Onboarding Skill Bar
-          _buildOnboardingSkillStrip(context),
+          _buildPersonalizedBanner(
+            context,
+            skippedCount: skippedCount,
+            doneTopics: doneTopics,
+            totalTopics: visibleTasks.length,
+            doneProjects: doneProjCount,
+            totalProjects: totalProjCount,
+            progress: pathProgress,
+          ),
           const SizedBox(height: 14),
 
-          // Live Activity Card (Animating Beacon & Progress)
-          _buildLiveActivityCard(
-            context,
-            activeTask,
-            activeIndex,
-            doneSubCount,
-            totalSubCount,
-            overallProgress,
-          ),
-          const SizedBox(height: 16),
+          if (nextStep != null) ...[
+            _buildNextStepHeroCard(context, nextStep),
+            const SizedBox(height: 14),
+          ],
 
-          // W3Schools Stage Filter Pills
-          _buildStagePills(context, stages),
-          const SizedBox(height: 12),
-
-          // Search Topics & Sub-Subjects
           _buildSearchBar(context),
           const SizedBox(height: 16),
 
           if (_searchQuery.trim().isNotEmpty)
-            _buildSearchResults(context, allTasks)
+            _buildSearchResults(context, visibleTasks, allTasks)
           else ...[
-            for (final stage in filteredStages)
-              _buildStageSection(context, stage, allTasks),
+            for (final stage in visibleStages)
+              _buildStageTimeline(context, stage, allTasks),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, int subjectsCount, int subCount) {
+  Widget _buildHeader(BuildContext context, int topicCount, int projectCount) {
     final l = widget.learner;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -2818,17 +2906,17 @@ class _PathScreenState extends State<PathScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Python Syllabus',
+                'Your Course Outline',
                 style: TextStyle(
                   color: context.appText,
-                  fontSize: 24,
+                  fontSize: 23,
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                '$subjectsCount topics · $subCount bite-sized lessons',
+                '$topicCount topics · $projectCount hands-on projects · Step by step',
                 style: TextStyle(color: context.appMuted, fontSize: 12),
               ),
             ],
@@ -2856,7 +2944,7 @@ class _PathScreenState extends State<PathScreen>
                   ),
                 ),
                 const SizedBox(width: 4),
-                Icon(Icons.expand_more_rounded, size: 16, color: context.appMuted),
+                Icon(Icons.tune_rounded, size: 15, color: context.appMuted),
               ],
             ),
           ),
@@ -2865,44 +2953,151 @@ class _PathScreenState extends State<PathScreen>
     );
   }
 
-  Widget _buildOnboardingSkillStrip(BuildContext context) {
+  Widget _buildPersonalizedBanner(
+    BuildContext context, {
+    required int skippedCount,
+    required int doneTopics,
+    required int totalTopics,
+    required int doneProjects,
+    required int totalProjects,
+    required double progress,
+  }) {
     final l = widget.learner;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text(
-        'Path: ${l.learningStyle} · Goal: ${l.goal} · ${l.dailyTime}/day',
-        style: TextStyle(
-          color: context.appMuted,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-        ),
+    final levelNote = switch (l.pythonLevel) {
+      'Intermediate' =>
+        'Starts at Stage 2 because you already know Python fundamentals.',
+      'Advanced' =>
+        'Fast-tracked to Stage 3 & Stage 4 mastery for your ${l.goal} goal.',
+      _ =>
+        'Starts from Python basics step by step, building a project after each topic.',
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.appSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.appBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: success.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(
+                  'TAILORED · ${l.pythonLevel.toUpperCase()}',
+                  style: const TextStyle(
+                    color: success,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '· ${l.goal} · ${l.dailyTime}/day',
+                style: TextStyle(
+                  color: context.appMuted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            levelNote,
+            style: TextStyle(
+              color: context.appText,
+              fontSize: 12.5,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 5,
+                    color: success,
+                    backgroundColor: context.appSubtle,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '$doneTopics/$totalTopics topics · $doneProjects/$totalProjects projects',
+                style: TextStyle(
+                  color: context.appMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          if (skippedCount > 0) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() => _showAllCatalog = !_showAllCatalog),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _showAllCatalog
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 15,
+                      color: primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _showAllCatalog
+                          ? 'Hide skipped earlier stages (Back to custom path)'
+                          : 'Include $skippedCount skipped foundation stage${skippedCount > 1 ? 's' : ''} for refresher',
+                      style: const TextStyle(
+                        color: primary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildLiveActivityCard(
+  Widget _buildNextStepHeroCard(
     BuildContext context,
-    ContentTask? activeTask,
-    int activeIndex,
-    int doneSubCount,
-    int totalSubCount,
-    double overallProgress,
+    ({ContentTask task, int globalIndex, bool isProjectStep}) nextStep,
   ) {
-    int nextSubIdx = 0;
-    SubTopicItem? nextSub;
-    if (activeTask != null && activeTask.subTopics.isNotEmpty) {
-      final foundIdx = activeTask.subTopics.indexWhere(
-        (s) => !widget.learner.completedSubTopics.contains(s.id),
-      );
-      nextSubIdx = foundIdx >= 0 ? foundIdx : 0;
-      nextSub = activeTask.subTopics[nextSubIdx];
-    }
+    final isProj = nextStep.isProjectStep;
+    final task = nextStep.task;
+    final badgeColor = isProj ? accent : success;
+    final projectTitle = task.project['title'] as String? ?? '${task.title} Project';
+    final projectDesc = task.project['scenario'] as String? ?? task.overview;
 
     return Container(
       decoration: BoxDecoration(
         color: context.appSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.appBorder),
+        border: Border.all(color: badgeColor.withValues(alpha: 0.45), width: 1.4),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -2912,44 +3107,37 @@ class _PathScreenState extends State<PathScreen>
             children: [
               AnimatedBuilder(
                 animation: _pulseAnimation,
-                builder: (context, _) {
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: success,
-                          boxShadow: [
-                            BoxShadow(
-                              color: success.withValues(
-                                alpha: 0.55 * _pulseAnimation.value,
-                              ),
-                              blurRadius: 5 * _pulseAnimation.value,
-                              spreadRadius: 1.2 * _pulseAnimation.value,
-                            ),
-                          ],
+                builder: (context, _) => Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: badgeColor,
+                    boxShadow: [
+                      BoxShadow(
+                        color: badgeColor.withValues(
+                          alpha: 0.55 * _pulseAnimation.value,
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'LIVE',
-                        style: TextStyle(
-                          color: success,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.9,
-                        ),
+                        blurRadius: 5 * _pulseAnimation.value,
+                        spreadRadius: 1.2 * _pulseAnimation.value,
                       ),
                     ],
-                  );
-                },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                isProj ? 'NEXT STEP · BUILD PROJECT' : 'NEXT STEP · LEARN TOPIC',
+                style: TextStyle(
+                  color: badgeColor,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                ),
               ),
               const Spacer(),
               Text(
-                '${widget.learner.streak}d streak · ${widget.learner.xp} XP',
+                '${widget.learner.streak}d · ${widget.learner.xp} XP',
                 style: TextStyle(
                   color: context.appMuted,
                   fontSize: 11,
@@ -2960,138 +3148,59 @@ class _PathScreenState extends State<PathScreen>
           ),
           const SizedBox(height: 10),
           Text(
-            activeTask?.title ?? 'Syllabus Complete',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            isProj ? projectTitle : task.title,
             style: TextStyle(
               color: context.appText,
-              fontSize: 16.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
-            nextSub != null
-                ? '${nextSubIdx + 1}/${activeTask!.subTopics.length} · ${nextSub.title}'
-                : 'Ready to review',
-            maxLines: 1,
+            isProj ? projectDesc : task.overview,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: context.appMuted, fontSize: 12),
-          ),
-          const SizedBox(height: 12),
-          TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0, end: overallProgress),
-            duration: const Duration(milliseconds: 550),
-            curve: Curves.easeOutCubic,
-            builder: (context, value, _) {
-              return Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: value,
-                        minHeight: 5,
-                        color: success,
-                        backgroundColor: context.appSubtle,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '$doneSubCount/$totalSubCount',
-                    style: TextStyle(
-                      color: context.appMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              );
-            },
+            style: TextStyle(
+              color: context.appMuted,
+              fontSize: 12.5,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
-              onPressed: () => _openTopic(activeIndex, subTopicIdx: nextSubIdx),
+            child: FilledButton.icon(
+              onPressed: () {
+                if (isProj) {
+                  _openProject(
+                    projectId: task.id,
+                    projectData: task.project,
+                    parentTask: task,
+                  );
+                } else {
+                  _openTopic(nextStep.globalIndex);
+                }
+              },
+              icon: Icon(
+                isProj ? Icons.build_rounded : Icons.menu_book_rounded,
+                size: 17,
+              ),
+              label: Text(
+                isProj ? 'Build This Project →' : 'Read Lesson & Examples →',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
               style: FilledButton.styleFrom(
-                backgroundColor: success,
+                backgroundColor: badgeColor,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 11),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(11),
                 ),
               ),
-              child: const Text(
-                'Continue',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildStagePills(BuildContext context, List<CourseStage> stages) {
-    final recId = widget.learner.recommendedStageId;
-    final pills = [
-      (id: 'all', label: 'All Stages', icon: Icons.grid_view_rounded),
-      (id: 'stage-1', label: '1. Foundations', icon: Icons.rocket_launch_rounded),
-      (id: 'stage-2', label: '2. Intermediate', icon: Icons.layers_rounded),
-      (id: 'stage-3', label: '3. Advanced', icon: Icons.bolt_rounded),
-      (id: 'stage-4', label: '4. Mastery', icon: Icons.military_tech_rounded),
-    ];
-
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: pills.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final pill = pills[index];
-          final isSelected = _selectedStageId == pill.id;
-          final isRecommended = pill.id == recId;
-
-          return InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: () => setState(() => _selectedStageId = pill.id),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected ? success : context.appSurface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isSelected
-                      ? success
-                      : (isRecommended ? success.withValues(alpha: 0.5) : context.appBorder),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    pill.icon,
-                    size: 14,
-                    color: isSelected ? Colors.white : context.appMuted,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    isRecommended && !isSelected ? '${pill.label} ★' : pill.label,
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : context.appText,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       ),
     );
   }
@@ -3108,7 +3217,7 @@ class _PathScreenState extends State<PathScreen>
         onChanged: (val) => setState(() => _searchQuery = val),
         style: TextStyle(color: context.appText, fontSize: 13),
         decoration: InputDecoration(
-          hintText: 'Search subjects & sub-topics (e.g. f-string, dict, async)...',
+          hintText: 'Search topics or projects (e.g. loops, calculator, OOP)...',
           hintStyle: TextStyle(color: context.appMuted, fontSize: 12),
           prefixIcon: Icon(Icons.search_rounded, color: context.appMuted, size: 19),
           suffixIcon: _searchQuery.isNotEmpty
@@ -3127,108 +3236,85 @@ class _PathScreenState extends State<PathScreen>
     );
   }
 
-  Widget _buildSearchResults(BuildContext context, List<ContentTask> allTasks) {
+  Widget _buildSearchResults(
+    BuildContext context,
+    List<ContentTask> visibleTasks,
+    List<ContentTask> allTasks,
+  ) {
     final query = _searchQuery.trim().toLowerCase();
-    final matchedSubs = <({int taskIdx, int subIdx, ContentTask task, SubTopicItem sub})>[];
+    final matchedTasks = visibleTasks.where((t) {
+      final projTitle = (t.project['title'] as String? ?? '').toLowerCase();
+      return t.title.toLowerCase().contains(query) ||
+          t.overview.toLowerCase().contains(query) ||
+          projTitle.contains(query) ||
+          t.lesson.any(
+            (s) => (s['heading'] ?? '').toLowerCase().contains(query),
+          );
+    }).toList();
 
-    for (var ti = 0; ti < allTasks.length; ti++) {
-      final task = allTasks[ti];
-      for (var si = 0; si < task.subTopics.length; si++) {
-        final sub = task.subTopics[si];
-        if (sub.title.toLowerCase().contains(query) ||
-            sub.concept.toLowerCase().contains(query) ||
-            task.title.toLowerCase().contains(query)) {
-          matchedSubs.add((taskIdx: ti, subIdx: si, task: task, sub: sub));
-        }
-      }
-    }
-
-    if (matchedSubs.isEmpty) {
-      return Container(
+    if (matchedTasks.isEmpty) {
+      return Padding(
         padding: const EdgeInsets.all(24),
-        alignment: Alignment.center,
-        child: Column(
-          children: [
-            Icon(Icons.search_off_rounded, size: 38, color: context.appMuted),
-            const SizedBox(height: 8),
-            Text(
-              'No sub-topics match "$_searchQuery"',
-              style: TextStyle(color: context.appMuted, fontWeight: FontWeight.w700),
-            ),
-          ],
+        child: Center(
+          child: Text(
+            'No topics or projects match "$_searchQuery"',
+            style: TextStyle(color: context.appMuted, fontWeight: FontWeight.w700),
+          ),
         ),
       );
     }
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Found ${matchedSubs.length} matching sub-topics:',
-          style: TextStyle(
-            color: context.appMuted,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        for (final m in matchedSubs.take(30))
+        for (final task in matchedTasks)
           Card(
-            margin: const EdgeInsets.only(bottom: 8),
+            margin: const EdgeInsets.only(bottom: 10),
             child: ListTile(
-              dense: true,
-              leading: CircleAvatar(
-                radius: 14,
-                backgroundColor: success.withValues(alpha: 0.14),
-                child: Text(
-                  '${m.subIdx + 1}',
-                  style: const TextStyle(
-                    color: success,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
               title: Text(
-                m.sub.title,
+                task.title,
                 style: TextStyle(
                   color: context.appText,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               subtitle: Text(
-                '${m.task.title} · ${m.sub.kind.toUpperCase()}',
-                style: TextStyle(color: context.appMuted, fontSize: 11),
+                _taskHasProject(task)
+                    ? 'Project: ${task.project['title']}'
+                    : 'Concept Chapter',
+                style: TextStyle(color: context.appMuted, fontSize: 12),
               ),
-              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
-              onTap: () => _openTopic(m.taskIdx, subTopicIdx: m.subIdx),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+              onTap: () => _openTopic(allTasks.indexWhere((t) => t.id == task.id)),
             ),
           ),
       ],
     );
   }
 
-  Widget _buildStageSection(
+  Widget _buildStageTimeline(
     BuildContext context,
     CourseStage stage,
     List<ContentTask> allTasks,
   ) {
-    final isRecommended = stage.id == widget.learner.recommendedStageId;
-    final progress = widget.learner.stageProgress(stage);
     final stageColor = switch (stage.stageNumber) {
       1 => success,
       2 => primary,
       3 => accent,
       _ => const Color(0xFF8B5CF6),
     };
+    final doneTopics = stage.tasks
+        .where((t) => widget.learner.isTopicFinished(t))
+        .length;
+    final doneProjects = stage.tasks
+        .where((t) => widget.learner.completedProjects.contains(t.id))
+        .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Stage Header Bar
+        // Stage Divider Header
         Padding(
-          padding: const EdgeInsets.fromLTRB(2, 6, 2, 10),
+          padding: const EdgeInsets.fromLTRB(2, 10, 2, 12),
           child: Row(
             children: [
               Container(
@@ -3258,412 +3344,419 @@ class _PathScreenState extends State<PathScreen>
                   ),
                 ),
               ),
-              if (isRecommended)
-                Container(
-                  margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    '★ Recommended',
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
               Text(
-                '${(progress * 100).round()}%',
+                '$doneTopics/${stage.tasks.length} · $doneProjects proj',
                 style: TextStyle(
                   color: context.appMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
         ),
 
-        // Subject Cards inside this Stage
-        for (final task in stage.tasks)
-          _buildW3SubjectCard(context, task, allTasks, stageColor),
+        // Interleaved Step-by-Step Timeline: Learn Topic -> Build Project -> Next Topic
+        for (var i = 0; i < stage.tasks.length; i++)
+          _buildLearnProjectPair(
+            context,
+            task: stage.tasks[i],
+            stageTasks: stage.tasks,
+            localIndex: i,
+            allTasks: allTasks,
+            stageColor: stageColor,
+            hasMoreAfter: i < stage.tasks.length - 1 || stage.projects.isNotEmpty,
+          ),
 
-        // Stage 4 Track Selector
+        // Stage Milestone Capstone Projects (at the end of Stage 1, 2, 3)
+        if (stage.projects.isNotEmpty) ...[
+          for (var pIdx = 0; pIdx < stage.projects.length; pIdx++)
+            _buildStageMilestoneProjectCard(
+              context,
+              project: stage.projects[pIdx],
+              stageColor: stageColor,
+              unlocked: doneTopics == stage.tasks.length,
+              isLast: pIdx == stage.projects.length - 1,
+            ),
+        ],
+
+        // Stage 4 Goal-Aligned Specialization Track Selector
         if (stage.stageNumber == 4)
-          _buildStage4TrackSelector(context, stage, allTasks),
+          _buildStage4TrackSelector(context, stage),
 
         const SizedBox(height: 12),
       ],
     );
   }
 
-  Widget _buildW3SubjectCard(
-    BuildContext context,
-    ContentTask task,
-    List<ContentTask> allTasks,
-    Color stageColor,
-  ) {
-    final globalIndex = allTasks.indexWhere((t) => t.id == task.id);
-    final status = widget.learner.taskStatus(task.id, globalIndex, allTasks);
-    final isLocked = status == TaskStatus.locked;
-    final isCurrent = status == TaskStatus.current;
-    final isCompleted = status == TaskStatus.completed;
-    final isQuickReview = status == TaskStatus.quickReview;
-    final isExpanded = _expandedTasks[task.id] ?? false;
+  Widget _buildLearnProjectPair(
+    BuildContext context, {
+    required ContentTask task,
+    required List<ContentTask> stageTasks,
+    required int localIndex,
+    required List<ContentTask> allTasks,
+    required Color stageColor,
+    required bool hasMoreAfter,
+  }) {
+    final globalIdx = allTasks.indexWhere((t) => t.id == task.id);
+    final topicFinished = widget.learner.isTopicFinished(task);
+    final projectFinished = widget.learner.completedProjects.contains(task.id);
 
-    final subCount = task.subTopics.length;
-    final doneSubs = widget.learner.completedSubTopicsCount(task);
-    final subProgress = widget.learner.subTopicProgress(task);
+    final bool topicUnlocked;
+    if (globalIdx <= widget.learner.selectedLesson || localIndex == 0) {
+      topicUnlocked = true;
+    } else {
+      final prevTask = allTasks[globalIdx - 1];
+      final prevFinished = widget.learner.isTopicFinished(prevTask) &&
+          (!_taskHasProject(prevTask) ||
+              widget.learner.completedProjects.contains(prevTask.id) ||
+              widget.learner.completed.contains(prevTask.id));
+      topicUnlocked = prevFinished;
+    }
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: context.appSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isCurrent
-              ? success.withValues(alpha: 0.55)
-              : (isExpanded ? stageColor.withValues(alpha: 0.35) : context.appBorder),
-          width: isCurrent ? 1.5 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () => setState(() => _expandedTasks[task.id] = !isExpanded),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+    final projectUnlocked = topicFinished || projectFinished;
+    final hasProject = _taskHasProject(task);
+    final projectTitle =
+        task.project['title'] as String? ?? '${task.title} Project';
+    final projectScenario = task.project['scenario'] as String? ?? '';
+
+    return Column(
+      children: [
+        // 1) LEARN NODE
+        _TimelineStepRow(
+          lineTop: localIndex > 0,
+          lineBottom: hasProject || hasMoreAfter,
+          lineBottomActive: topicFinished,
+          dotColor: topicFinished
+              ? success
+              : (topicUnlocked ? stageColor : context.appBorder),
+          dotCompleted: topicFinished,
+          dotNumber: task.order,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: () {
+              if (!topicUnlocked) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Finish the previous topic & its project step by step first.',
+                    ),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+                return;
+              }
+              _openTopic(globalIdx);
+            },
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: context.appSurface,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: topicUnlocked && !topicFinished
+                      ? stageColor.withValues(alpha: 0.6)
+                      : context.appBorder,
+                  width: topicUnlocked && !topicFinished ? 1.4 : 1.0,
+                ),
+              ),
               child: Row(
                 children: [
-                  // Subject Number Circle
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isCompleted
-                          ? success.withValues(alpha: 0.16)
-                          : (isCurrent ? success : context.appSubtle),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: isCompleted
-                        ? const Icon(Icons.check_rounded, color: success, size: 19)
-                        : Text(
-                            task.order.toString().padLeft(2, '0'),
-                            style: TextStyle(
-                              color: isCurrent ? Colors.white : context.appMuted,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Title & Sub-topic Count
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Row(
+                          children: [
+                            Text(
+                              'STEP ${task.order} · LEARN',
+                              style: TextStyle(
+                                color: topicFinished
+                                    ? success
+                                    : (topicUnlocked
+                                        ? stageColor
+                                        : context.appMuted),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+                            if (task.hasQna) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                '· Q&A after',
+                                style: TextStyle(
+                                  color: context.appMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
                         Text(
                           task.title,
                           style: TextStyle(
-                            color: isLocked ? context.appMuted : context.appText,
+                            color: topicUnlocked
+                                ? context.appText
+                                : context.appMuted,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w800,
-                            fontSize: 14,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '$subCount sub-topics & activities · $doneSubs/$subCount done',
-                          style: TextStyle(color: context.appMuted, fontSize: 11),
-                        ),
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: subProgress,
-                            minHeight: 4,
-                            color: isCompleted ? success : stageColor,
-                            backgroundColor: context.appSubtle,
+                          '${task.lesson.length} W3Schools sections · ${task.minutes} min read',
+                          style: TextStyle(
+                            color: context.appMuted,
+                            fontSize: 11.5,
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-
-                  // Open button / status chip
-                  if (isLocked)
+                  if (!topicUnlocked)
                     Icon(
                       Icons.lock_outline_rounded,
-                      color: context.appMuted.withValues(alpha: 0.5),
                       size: 18,
+                      color: context.appMuted.withValues(alpha: 0.6),
                     )
                   else
-                    InkWell(
-                      onTap: () => _openTopic(globalIndex),
-                      borderRadius: BorderRadius.circular(9),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isCurrent
-                              ? success
-                              : (isQuickReview
-                                  ? accent.withValues(alpha: 0.16)
-                                  : success.withValues(alpha: 0.12)),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Text(
-                          isCurrent
-                              ? 'Learn →'
-                              : (isQuickReview ? 'Review ★' : 'Open'),
-                          style: TextStyle(
-                            color: isCurrent
-                                ? Colors.white
-                                : (isQuickReview ? accent : success),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: topicFinished
+                            ? success.withValues(alpha: 0.12)
+                            : stageColor,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(
+                        topicFinished ? 'Review' : 'Learn →',
+                        style: TextStyle(
+                          color: topicFinished ? success : Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                  const SizedBox(width: 4),
-                  AnimatedRotation(
-                    turns: isExpanded ? 0.5 : 0.0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: context.appMuted,
-                      size: 22,
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
+        ),
 
-          // Expanded Sub-Subjects & Activities Tree
-          AnimatedCrossFade(
-            firstChild: const SizedBox(width: double.infinity),
-            secondChild: Column(
-              children: [
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < task.subTopics.length; i++)
-                        _buildSubTopicRow(
-                          context,
-                          task.subTopics[i],
-                          i,
-                          globalIndex,
-                          isLocked,
-                        ),
-                      const SizedBox(height: 6),
-                      // Mini-Project & Q&A Gate Row
-                      Builder(
-                        builder: (context) {
-                          final topicFinished =
-                              widget.learner.isTopicFinished(task);
-                          return InkWell(
-                            onTap: isLocked
-                                ? null
-                                : () {
-                                    if (!topicFinished) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Finish all $subCount sub-topics ($doneSubs/$subCount done) to unlock Q&A.',
-                                          ),
-                                          duration: const Duration(seconds: 2),
-                                        ),
-                                      );
-                                      _openTopic(globalIndex);
-                                    } else {
-                                      _openTopic(
-                                        globalIndex,
-                                        subTopicIdx: task.subTopics.isNotEmpty
-                                            ? task.subTopics.length - 1
-                                            : 0,
-                                      );
-                                    }
-                                  },
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 9,
-                              ),
-                              decoration: BoxDecoration(
-                                color: topicFinished
-                                    ? success.withValues(alpha: 0.08)
-                                    : context.appSubtle,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: topicFinished
-                                      ? success.withValues(alpha: 0.3)
-                                      : context.appBorder,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    topicFinished
-                                        ? Icons.quiz_outlined
-                                        : Icons.lock_outline_rounded,
-                                    color: topicFinished
-                                        ? success
-                                        : context.appMuted,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      topicFinished
-                                          ? 'Q&A & Project Ready: ${task.project['title'] ?? 'Mini Project'}'
-                                          : 'Q&A Locked · Finish $subCount sub-topics first ($doneSubs/$subCount)',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: topicFinished
-                                            ? success
-                                            : context.appMuted,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    color: topicFinished
-                                        ? success
-                                        : context.appMuted,
-                                    size: 14,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+        // 2) BUILD PROJECT NODE (paired directly after this topic!)
+        if (hasProject)
+          _TimelineStepRow(
+            lineTop: true,
+            lineTopActive: topicFinished,
+            lineBottom: hasMoreAfter,
+            lineBottomActive: projectFinished,
+            dotColor: projectFinished
+                ? success
+                : (projectUnlocked ? accent : context.appBorder),
+            dotCompleted: projectFinished,
+            dotIcon: Icons.build_rounded,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                if (!projectUnlocked) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Complete "${task.title}" above first to unlock "$projectTitle".',
                       ),
-                    ],
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                  if (topicUnlocked) _openTopic(globalIdx);
+                  return;
+                }
+                _openProject(
+                  projectId: task.id,
+                  projectData: task.project,
+                  parentTask: task,
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: projectFinished
+                      ? success.withValues(alpha: 0.06)
+                      : (projectUnlocked
+                          ? accent.withValues(alpha: 0.08)
+                          : context.appSubtle),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: projectFinished
+                        ? success.withValues(alpha: 0.35)
+                        : (projectUnlocked
+                            ? accent.withValues(alpha: 0.5)
+                            : context.appBorder),
                   ),
                 ),
-              ],
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            projectFinished
+                                ? 'PROJECT BUILT ✓'
+                                : (projectUnlocked
+                                    ? 'BUILD PROJECT · UNLOCKED'
+                                    : 'PROJECT · FINISH TOPIC ABOVE'),
+                            style: TextStyle(
+                              color: projectFinished
+                                  ? success
+                                  : (projectUnlocked ? accent : context.appMuted),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            projectTitle,
+                            style: TextStyle(
+                              color: projectUnlocked
+                                  ? context.appText
+                                  : context.appMuted,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (projectScenario.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              projectScenario,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: context.appMuted,
+                                fontSize: 11,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      projectUnlocked
+                          ? Icons.play_circle_fill_rounded
+                          : Icons.lock_outline_rounded,
+                      color: projectFinished
+                          ? success
+                          : (projectUnlocked ? accent : context.appMuted),
+                      size: 22,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            crossFadeState: isExpanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 240),
           ),
-        ],
-      ),
+      ],
     );
   }
 
-  Widget _buildSubTopicRow(
-    BuildContext context,
-    SubTopicItem sub,
-    int subIdx,
-    int lessonIdx,
-    bool isLocked,
-  ) {
-    final isDone = widget.learner.completedSubTopics.contains(sub.id);
-    final (kindColor, kindLabel) = switch (sub.kind) {
-      'demo' => (const Color(0xFF0EA5E9), 'Demo'),
-      'workings' => (const Color(0xFF8B5CF6), 'Workings'),
-      'activity' => (accent, 'Training'),
-      _ => (success, 'Concept'),
-    };
+  Widget _buildStageMilestoneProjectCard(
+    BuildContext context, {
+    required Map<String, dynamic> project,
+    required Color stageColor,
+    required bool unlocked,
+    required bool isLast,
+  }) {
+    final id = project['id'] as String? ?? 'milestone';
+    final title = project['title'] as String? ?? 'Milestone Project';
+    final desc = project['description'] as String? ?? '';
+    final done = widget.learner.completedProjects.contains(id);
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () {
-        if (isLocked) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Complete earlier subjects or tap "Adjust" at top to skip ahead by skill level.',
-              ),
-              duration: Duration(seconds: 2),
+    return _TimelineStepRow(
+      lineTop: true,
+      lineTopActive: unlocked,
+      lineBottom: !isLast,
+      lineBottomActive: done,
+      dotColor: done ? success : (unlocked ? stageColor : context.appBorder),
+      dotCompleted: done,
+      dotIcon: Icons.flag_rounded,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () => _openProject(
+          projectId: id,
+          projectData: {
+            'title': title,
+            'scenario': desc,
+            if (project['deliverable'] != null)
+              'steps': ['Deliverable: ${project['deliverable']}'],
+          },
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.appSurface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: done
+                  ? success.withValues(alpha: 0.45)
+                  : stageColor.withValues(alpha: 0.35),
             ),
-          );
-        } else {
-          _openTopic(lessonIdx, subTopicIdx: subIdx);
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-        child: Row(
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: isDone
-                    ? success.withValues(alpha: 0.16)
-                    : context.appSubtle,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: isDone
-                  ? const Icon(Icons.check_rounded, color: success, size: 13)
-                  : Text(
-                      '${subIdx + 1}',
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      done ? 'MILESTONE BUILT ✓' : 'STAGE MILESTONE PROJECT',
                       style: TextStyle(
-                        color: context.appMuted,
-                        fontSize: 10,
+                        color: done ? success : stageColor,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: context.appText,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                sub.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isLocked ? context.appMuted : context.appText,
-                  fontSize: 12.5,
-                  fontWeight: isDone ? FontWeight.w600 : FontWeight.w700,
+                    if (desc.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        desc,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.appMuted,
+                          fontSize: 11.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: kindColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(6),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.arrow_forward_rounded,
+                color: done ? success : stageColor,
+                size: 18,
               ),
-              child: Text(
-                kindLabel,
-                style: TextStyle(
-                  color: kindColor,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -3672,7 +3765,6 @@ class _PathScreenState extends State<PathScreen>
   Widget _buildStage4TrackSelector(
     BuildContext context,
     CourseStage stage,
-    List<ContentTask> allTasks,
   ) {
     final selectedId = widget.learner.selectedStage4Track;
     CourseTrack? currentTrack;
@@ -3682,12 +3774,12 @@ class _PathScreenState extends State<PathScreen>
     currentTrack ??= stage.tracks.isNotEmpty ? stage.tracks.first : null;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 6, 2, 10),
+      padding: const EdgeInsets.fromLTRB(2, 10, 2, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'SPECIALIZATION TRACKS (${widget.learner.goal})',
+            'SPECIALIZATION CAPSTONE TRACKS (${widget.learner.goal})',
             style: const TextStyle(
               color: Color(0xFF8B5CF6),
               fontSize: 10,
@@ -3697,7 +3789,7 @@ class _PathScreenState extends State<PathScreen>
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 100,
+            height: 96,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: stage.tracks.length,
@@ -3714,7 +3806,7 @@ class _PathScreenState extends State<PathScreen>
                 };
 
                 return Container(
-                  width: 150,
+                  width: 148,
                   margin: const EdgeInsets.only(right: 10),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
@@ -3744,14 +3836,14 @@ class _PathScreenState extends State<PathScreen>
                               Icon(
                                 trackIcon,
                                 color: isSelected ? success : context.appMuted,
-                                size: 19,
+                                size: 18,
                               ),
                               const Spacer(),
                               if (isSelected)
                                 const Icon(
                                   Icons.check_circle_rounded,
                                   color: success,
-                                  size: 16,
+                                  size: 15,
                                 ),
                             ],
                           ),
@@ -3776,65 +3868,681 @@ class _PathScreenState extends State<PathScreen>
           ),
           if (currentTrack != null) ...[
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: context.appSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: context.appBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Capstone: ${currentTrack.capstone['title'] ?? currentTrack.title}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: context.appText,
-                    ),
+            Builder(
+              builder: (context) {
+                final track = currentTrack!;
+                final capstoneId = 'CAPSTONE-${track.id}';
+                final capstoneDone =
+                    widget.learner.completedProjects.contains(capstoneId);
+                return InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _openProject(
+                    projectId: capstoneId,
+                    projectData: {
+                      'title': track.capstone['title'] ?? track.title,
+                      'scenario':
+                          track.capstone['scenario'] ?? track.description,
+                      'steps': [
+                        for (final tech in track.technologies)
+                          'Integrate $tech cleanly into your solution',
+                      ],
+                    },
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    currentTrack.capstone['scenario'] as String? ??
-                        currentTrack.description,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: context.appMuted,
-                      height: 1.35,
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: context.appSurface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: capstoneDone
+                            ? success.withValues(alpha: 0.5)
+                            : const Color(0xFF8B5CF6).withValues(alpha: 0.4),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: currentTrack.technologies
-                        .map(
-                          (t) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: success.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              t,
-                              style: const TextStyle(
-                                color: success,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Capstone Project: ${track.capstone['title'] ?? track.title}',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: context.appText,
+                                ),
                               ),
                             ),
+                            Icon(
+                              capstoneDone
+                                  ? Icons.check_circle_rounded
+                                  : Icons.play_circle_fill_rounded,
+                              color: capstoneDone
+                                  ? success
+                                  : const Color(0xFF8B5CF6),
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          track.capstone['scenario'] as String? ??
+                              track.description,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: context.appMuted,
+                            height: 1.35,
                           ),
-                        )
-                        .toList(),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TimelineStepRow extends StatelessWidget {
+  const _TimelineStepRow({
+    required this.lineTop,
+    required this.lineBottom,
+    this.lineTopActive = false,
+    this.lineBottomActive = false,
+    required this.dotColor,
+    required this.dotCompleted,
+    this.dotNumber,
+    this.dotIcon,
+    required this.child,
+  });
+
+  final bool lineTop;
+  final bool lineBottom;
+  final bool lineTopActive;
+  final bool lineBottomActive;
+  final Color dotColor;
+  final bool dotCompleted;
+  final int? dotNumber;
+  final IconData? dotIcon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 30,
+            child: Column(
+              children: [
+                Expanded(
+                  child: lineTop
+                      ? Container(
+                          width: 2,
+                          color: lineTopActive
+                              ? success.withValues(alpha: 0.55)
+                              : context.appBorder,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: dotCompleted
+                        ? success
+                        : dotColor.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: dotCompleted ? success : dotColor,
+                      width: 1.5,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: dotCompleted
+                      ? const Icon(Icons.check_rounded,
+                          size: 14, color: Colors.white)
+                      : (dotIcon != null
+                          ? Icon(dotIcon, size: 12, color: dotColor)
+                          : Text(
+                              '${dotNumber ?? ''}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: dotColor,
+                              ),
+                            )),
+                ),
+                Expanded(
+                  child: lineBottom
+                      ? Container(
+                          width: 2,
+                          color: lineBottomActive
+                              ? success.withValues(alpha: 0.55)
+                              : context.appBorder,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProjectWorkspaceScreen extends StatefulWidget {
+  const ProjectWorkspaceScreen({
+    super.key,
+    required this.learner,
+    required this.projectId,
+    required this.projectData,
+    this.parentTask,
+    this.onAskTutor,
+    required this.onChanged,
+  });
+
+  final LearnerState learner;
+  final String projectId;
+  final Map<String, dynamic> projectData;
+  final ContentTask? parentTask;
+  final ValueChanged<String>? onAskTutor;
+  final VoidCallback onChanged;
+
+  @override
+  State<ProjectWorkspaceScreen> createState() => _ProjectWorkspaceScreenState();
+}
+
+class _ProjectWorkspaceScreenState extends State<ProjectWorkspaceScreen> {
+  final GlobalKey<PyodideRunnerState> _runnerKey =
+      GlobalKey<PyodideRunnerState>();
+  late final TextEditingController _codeController;
+  bool _runnerReady = false;
+  bool _running = false;
+  String? _output;
+  bool _hadError = false;
+  bool _testsPassed = false;
+
+  String get _title =>
+      widget.projectData['title'] as String? ?? 'Hands-on Project';
+  String get _scenario => widget.projectData['scenario'] as String? ?? '';
+  List<String> get _steps => (widget.projectData['steps'] as List? ?? const [])
+      .map((e) => e.toString())
+      .toList();
+  List<String> get _expectedLines {
+    final tests = widget.projectData['tests'] as List? ?? const [];
+    if (tests.isEmpty) return const [];
+    final first = tests.first;
+    if (first is Map && first['stdoutLines'] is List) {
+      return (first['stdoutLines'] as List).map((e) => e.toString()).toList();
+    }
+    return const [];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final starter = widget.projectData['starter'] as String? ??
+        (widget.parentTask != null && widget.parentTask!.examples.isNotEmpty
+            ? '# $_title\n# Write your project code below\n'
+            : '# $_title\n');
+    _codeController = TextEditingController(text: starter);
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runProjectCode() async {
+    final source = _codeController.text.trim();
+    if (source.isEmpty || _running) return;
+
+    setState(() {
+      _running = true;
+      _hadError = false;
+    });
+
+    if (_runnerReady && _runnerKey.currentState != null) {
+      try {
+        final res = await _runnerKey.currentState!.run(
+          source,
+          timeout: const Duration(seconds: 8),
+        );
+        if (!mounted) return;
+        final hasErr =
+            res.executionError != null || res.stderr.trim().isNotEmpty;
+        final outText = hasErr
+            ? (res.executionError ?? res.stderr).trim()
+            : res.stdout.trim();
+        var passed = !hasErr && outText.isNotEmpty;
+        if (passed && _expectedLines.isNotEmpty) {
+          final actualLines = res.stdout
+              .trimRight()
+              .split(RegExp(r'\r?\n'))
+              .map((l) => l.trim())
+              .toList();
+          passed = actualLines.length == _expectedLines.length &&
+              List.generate(
+                _expectedLines.length,
+                (i) => actualLines[i] == _expectedLines[i].trim(),
+              ).every((m) => m);
+        }
+
+        setState(() {
+          _hadError = hasErr;
+          _output = outText.isEmpty ? '(no output)' : outText;
+          _testsPassed = passed;
+          _running = false;
+        });
+        if (passed) {
+          await widget.learner.completeProject(
+            widget.projectId,
+            task: widget.parentTask,
+          );
+          widget.onChanged();
+        }
+        return;
+      } catch (_) {
+        // Fall through if runtime still warming up
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    if (!mounted) return;
+    setState(() {
+      _hadError = false;
+      _output = 'Python engine warming up... tap Run again in a moment.';
+      _running = false;
+    });
+  }
+
+  Future<void> _markCompleted() async {
+    await widget.learner.completeProject(
+      widget.projectId,
+      task: widget.parentTask,
+    );
+    widget.onChanged();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Project "$_title" completed! Next topic unlocked.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final alreadyDone =
+        widget.learner.completedProjects.contains(widget.projectId);
+    final friendPrompt =
+        (widget.projectData['friendPrompt'] as String? ?? _scenario).replaceAll(
+          '{name}',
+          widget.learner.username.trim().isEmpty
+              ? 'friend'
+              : widget.learner.username,
+        );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _title,
+          style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          if (alreadyDone || _testsPassed)
+            const Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: Icon(Icons.check_circle_rounded, color: success),
+            ),
+        ],
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+                    children: [
+                      if (widget.parentTask != null)
+                        Text(
+                          'PROJECT FOR · ${widget.parentTask!.title.toUpperCase()}',
+                          style: const TextStyle(
+                            color: accent,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      if (_scenario.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: context.appSurface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: context.appBorder),
+                          ),
+                          child: Text(
+                            _scenario,
+                            style: TextStyle(
+                              color: context.appText,
+                              fontSize: 14,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      if (_steps.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'Build Steps',
+                          style: TextStyle(
+                            color: context.appText,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: context.appSurface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: context.appBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < _steps.length; i++)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: i == _steps.length - 1 ? 0 : 7,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${i + 1}. ',
+                                        style: const TextStyle(
+                                          color: success,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          _steps[i],
+                                          style: TextStyle(
+                                            color: context.appText,
+                                            fontSize: 13,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (_expectedLines.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: success.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: success.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'EXPECTED OUTPUT',
+                                style: TextStyle(
+                                  color: success,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _expectedLines.join('\n'),
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12.5,
+                                  color: context.appText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFF283548)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                                vertical: 8,
+                              ),
+                              color: const Color(0xFF1A2436),
+                              child: Row(
+                                children: [
+                                  const Text(
+                                    'Project Workspace',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  FilledButton.icon(
+                                    onPressed:
+                                        _running ? null : _runProjectCode,
+                                    icon: Icon(
+                                      _running
+                                          ? Icons.hourglass_top_rounded
+                                          : Icons.play_arrow_rounded,
+                                      size: 15,
+                                    ),
+                                    label: Text(
+                                      _running ? 'Running' : 'Run & Check',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: success,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 5,
+                                      ),
+                                      minimumSize: Size.zero,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(13),
+                              child: TextField(
+                                controller: _codeController,
+                                maxLines: null,
+                                minLines: 6,
+                                style: const TextStyle(
+                                  color: Color(0xFFF8FAFC),
+                                  fontFamily: 'monospace',
+                                  fontSize: 13.5,
+                                  height: 1.45,
+                                ),
+                                cursorColor: Colors.greenAccent,
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ),
+                            if (_output != null)
+                              Container(
+                                padding:
+                                    const EdgeInsets.fromLTRB(13, 9, 13, 11),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF090E1A),
+                                  border: Border(
+                                    top: BorderSide(color: Color(0xFF1E293B)),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _hadError
+                                          ? 'ERROR'
+                                          : (_testsPassed
+                                              ? 'CHECKS PASSED ✓'
+                                              : 'OUTPUT'),
+                                      style: TextStyle(
+                                        color: _hadError
+                                            ? Colors.redAccent
+                                            : (_testsPassed
+                                                ? Colors.greenAccent
+                                                : const Color(0xFF64748B)),
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.9,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    SelectableText(
+                                      _output!,
+                                      style: TextStyle(
+                                        color: _hadError
+                                            ? Colors.redAccent
+                                            : Colors.greenAccent,
+                                        fontFamily: 'monospace',
+                                        fontSize: 13,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                  decoration: BoxDecoration(
+                    color: context.appSurface,
+                    border: Border(top: BorderSide(color: context.appBorder)),
+                  ),
+                  child: Row(
+                    children: [
+                      if (widget.onAskTutor != null) ...[
+                        OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            widget.onAskTutor!(friendPrompt);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(86, 46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          child: const Text('Ask AI'),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _markCompleted,
+                          icon: Icon(
+                            alreadyDone || _testsPassed
+                                ? Icons.check_circle_rounded
+                                : Icons.done_all_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            alreadyDone || _testsPassed
+                                ? 'Project Done · Next Topic →'
+                                : 'Complete Project & Unlock Next ✓',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: success,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            minimumSize: const Size(0, 46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: PyodideRunner(
+                key: _runnerKey,
+                onReady: (ready) {
+                  if (mounted && _runnerReady != ready) {
+                    setState(() => _runnerReady = ready);
+                  }
+                },
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -3866,8 +4574,10 @@ class _LessonScreenState extends State<LessonScreen> {
       GlobalKey<PyodideRunnerState>();
   final ScrollController _scrollController = ScrollController();
   late final TextEditingController _demoController;
+  final Map<int, GlobalKey> _sectionKeys = {};
 
-  int _subIndex = 0;
+  int _exampleIndex = 0;
+  int _activeSection = 0;
   bool _runnerReady = false;
   bool _runningDemo = false;
   String? _demoOutput;
@@ -3881,32 +4591,31 @@ class _LessonScreenState extends State<LessonScreen> {
     return null;
   }
 
-  List<SubTopicItem> get _subTopics => _contentTask?.subTopics ?? const [];
+  List<Map<String, String>> get _sections => _contentTask?.lesson ?? const [];
 
-  SubTopicItem? get _currentSub =>
-      (_subIndex >= 0 && _subIndex < _subTopics.length)
-          ? _subTopics[_subIndex]
-          : null;
+  List<Map<String, String>> get _examples => _contentTask?.examples ?? const [];
+
+  String get _initialCode {
+    if (_examples.isNotEmpty) {
+      return _examples[_exampleIndex.clamp(0, _examples.length - 1)]['code'] ?? '';
+    }
+    return widget.index < lessons.length ? lessons[widget.index].example : '';
+  }
 
   @override
   void initState() {
     super.initState();
-    final subs = _subTopics;
-    if (subs.isNotEmpty) {
-      if (widget.initialSubTopicIndex > 0 &&
-          widget.initialSubTopicIndex < subs.length) {
-        _subIndex = widget.initialSubTopicIndex;
-      } else {
-        final firstTodo = subs.indexWhere(
-          (s) => !widget.learner.completedSubTopics.contains(s.id),
-        );
-        _subIndex = firstTodo >= 0 ? firstTodo : 0;
-      }
+    _demoController = TextEditingController(text: _initialCode);
+    for (var i = 0; i < _sections.length; i++) {
+      _sectionKeys[i] = GlobalKey();
     }
-    _demoController = TextEditingController(
-      text: _currentSub?.demoCode ??
-          (widget.index < lessons.length ? lessons[widget.index].example : ''),
-    );
+    if (widget.initialSubTopicIndex > 0 &&
+        widget.initialSubTopicIndex < _sections.length) {
+      _activeSection = widget.initialSubTopicIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToSection(widget.initialSubTopicIndex);
+      });
+    }
   }
 
   @override
@@ -3916,21 +4625,28 @@ class _LessonScreenState extends State<LessonScreen> {
     super.dispose();
   }
 
-  void _selectSubTopic(int newIndex) {
-    if (newIndex < 0 || newIndex >= _subTopics.length) return;
+  void _scrollToSection(int index) {
+    if (index < 0 || index >= _sections.length) return;
+    setState(() => _activeSection = index);
+    final ctx = _sectionKeys[index]?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: 0.08,
+      );
+    }
+  }
+
+  void _selectExample(int index) {
+    if (index < 0 || index >= _examples.length) return;
     setState(() {
-      _subIndex = newIndex;
-      _demoController.text = _subTopics[newIndex].demoCode;
+      _exampleIndex = index;
+      _demoController.text = _examples[index]['code'] ?? '';
       _demoOutput = null;
       _demoHadError = false;
     });
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-      );
-    }
   }
 
   Future<void> _runLiveDemo() async {
@@ -3960,22 +4676,45 @@ class _LessonScreenState extends State<LessonScreen> {
         });
         return;
       } catch (_) {
-        // Fall through to verified expected output preview if runner unavailable
+        // Fall through if local WebView engine is still warming up
       }
     }
 
-    // Instant preview fallback while Pyodide warms up
-    await Future<void>.delayed(const Duration(milliseconds: 180));
+    await Future<void>.delayed(const Duration(milliseconds: 160));
     if (!mounted) return;
-    final sub = _currentSub;
-    final matchesOriginal = sub != null && code == sub.demoCode.trim();
     setState(() {
       _demoHadError = false;
-      _demoOutput = matchesOriginal && sub.demoOutput.isNotEmpty
-          ? sub.demoOutput
-          : 'Live Python engine is warming up... tap Run again in a moment!';
+      _demoOutput =
+          'Python engine is warming up... tap Run again in a second to execute live.';
       _runningDemo = false;
     });
+  }
+
+  Future<void> _markChapterFinished(ContentTask? task) async {
+    if (task != null) {
+      await widget.learner.completeTopicChapter(task);
+    } else {
+      await widget.learner.completeLesson(widget.index);
+    }
+    widget.onChanged();
+    if (mounted) setState(() {});
+  }
+
+  void _openNextTopic(int totalCount) {
+    if (widget.index + 1 < totalCount) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => LessonScreen(
+            learner: widget.learner,
+            index: widget.index + 1,
+            onChanged: widget.onChanged,
+            onAskTutor: widget.onAskTutor,
+          ),
+        ),
+      );
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -3986,25 +4725,21 @@ class _LessonScreenState extends State<LessonScreen> {
         (widget.index >= 0 && widget.index < lessons.length)
             ? lessons[widget.index]
             : lessons[0];
-    final guide = lessonGuides[task?.id ?? fallbackLesson.id] ??
+    final guide =
+        lessonGuides[task?.id ?? fallbackLesson.id] ??
         (task != null ? task.toGuide() : lessonGuides['L1-01']!);
-    final subs = _subTopics;
-    final currentSub = _currentSub;
+    final sections = _sections;
+    final examples = _examples;
+    final hasExamples = examples.isNotEmpty || task == null;
+    final hasQna = task != null && task.hasQna && task.practicals.isNotEmpty;
     final totalCount = allTasks.isNotEmpty ? allTasks.length : lessons.length;
     final topicFinished = task != null
         ? widget.learner.isTopicFinished(task)
         : widget.learner.isTopicFinishedByIndex(widget.index);
-    final doneSubsCount = task != null
-        ? widget.learner.completedSubTopicsCount(task)
-        : (topicFinished ? 1 : 0);
     final name = widget.learner.username.trim().isEmpty
         ? 'friend'
         : widget.learner.username;
     final friendProblem = guide.friendProblem.replaceAll('{name}', name);
-
-    final stepProgress = subs.isNotEmpty
-        ? (_subIndex + 1) / subs.length
-        : (topicFinished ? 1.0 : 0.4);
 
     return Scaffold(
       appBar: AppBar(
@@ -4013,14 +4748,14 @@ class _LessonScreenState extends State<LessonScreen> {
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
         actions: [
-          if (task != null)
+          if (hasQna)
             TextButton.icon(
               onPressed: () {
                 if (!topicFinished) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
+                    const SnackBar(
                       content: Text(
-                        'Finish all ${subs.length} sub-topics ($doneSubsCount/${subs.length} done) to unlock Q&A.',
+                        'Finish reading the full topic before attending Q&A.',
                       ),
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -4030,12 +4765,14 @@ class _LessonScreenState extends State<LessonScreen> {
                 _openQuestions(context, task);
               },
               icon: Icon(
-                topicFinished ? Icons.quiz_outlined : Icons.lock_outline_rounded,
+                topicFinished
+                    ? Icons.quiz_outlined
+                    : Icons.lock_outline_rounded,
                 size: 16,
                 color: topicFinished ? success : context.appMuted,
               ),
               label: Text(
-                topicFinished ? 'Q&A' : '$doneSubsCount/${subs.length}',
+                'Q&A',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   color: topicFinished ? success : context.appMuted,
@@ -4050,115 +4787,52 @@ class _LessonScreenState extends State<LessonScreen> {
           SafeArea(
             child: Column(
               children: [
-                // Minimal progress line
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            '${widget.learner.pythonLevel} · ${widget.learner.learningStyle}',
-                            style: TextStyle(
-                              color: context.appMuted,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            subs.isNotEmpty
-                                ? '${_subIndex + 1} / ${subs.length}'
-                                : '${widget.index + 1} / $totalCount',
-                            style: TextStyle(
-                              color: context.appMuted,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                if (sections.length > 1)
+                  Container(
+                    height: 44,
+                    padding: const EdgeInsets.only(bottom: 6),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: context.appBorder),
                       ),
-                      const SizedBox(height: 6),
-                      TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0, end: stepProgress),
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, val, _) => ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: val,
-                            minHeight: 4,
-                            color: success,
-                            backgroundColor: context.appSubtle,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Minimal horizontal sub-topic stepper pills
-                if (subs.isNotEmpty)
-                  SizedBox(
-                    height: 36,
+                    ),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      itemCount: subs.length,
+                      itemCount: sections.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 6),
                       itemBuilder: (context, i) {
-                        final sub = subs[i];
-                        final active = i == _subIndex;
-                        final subDone =
-                            widget.learner.completedSubTopics.contains(sub.id);
-
+                        final active = i == _activeSection;
                         return InkWell(
                           borderRadius: BorderRadius.circular(18),
-                          onTap: () => _selectSubTopic(i),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
+                          onTap: () => _scrollToSection(i),
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 11,
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
                               color: active
-                                  ? success
+                                  ? success.withValues(alpha: 0.14)
                                   : context.appSurface,
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                 color: active
                                     ? success
-                                    : (subDone
-                                        ? success.withValues(alpha: 0.45)
-                                        : context.appBorder),
+                                    : context.appBorder,
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (subDone && !active)
-                                  const Padding(
-                                    padding: EdgeInsets.only(right: 4),
-                                    child: Icon(
-                                      Icons.check_rounded,
-                                      size: 13,
-                                      color: success,
-                                    ),
-                                  ),
-                                Text(
-                                  '${i + 1}. ${sub.title}',
-                                  style: TextStyle(
-                                    color: active
-                                        ? Colors.white
-                                        : (subDone ? success : context.appText),
-                                    fontSize: 11.5,
-                                    fontWeight: active
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                  ),
+                            child: Center(
+                              child: Text(
+                                '${i + 1}. ${sections[i]['heading'] ?? 'Section ${i + 1}'}',
+                                style: TextStyle(
+                                  color: active ? success : context.appText,
+                                  fontSize: 11.5,
+                                  fontWeight: active
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         );
@@ -4166,69 +4840,126 @@ class _LessonScreenState extends State<LessonScreen> {
                     ),
                   ),
 
-                const SizedBox(height: 6),
-
-                // Minimal Animated Teaching Content (Concept -> Workings -> Live Demo -> Gate)
+                // Full W3Schools Tutorial Page
                 Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 240),
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0.025, 0),
-                          end: Offset.zero,
-                        ).animate(anim),
-                        child: child,
+                  child: ListView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                    children: [
+                      _buildChapterHeader(
+                        context,
+                        task: task,
+                        fallbackTitle: fallbackLesson.title,
+                        topicFinished: topicFinished,
+                        index: widget.index,
+                        totalCount: totalCount,
                       ),
-                    ),
-                    child: ListView(
-                      key: ValueKey('${task?.id ?? fallbackLesson.id}_$_subIndex'),
-                      controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                      children: [
-                        if (currentSub != null) ...[
-                          _buildSubTopicHeader(context, currentSub),
-                          const SizedBox(height: 14),
-                          ..._buildAdaptedTeachCards(context, currentSub),
-                          if (task != null) ...[
-                            const SizedBox(height: 16),
-                            if (topicFinished)
-                              _buildProblemSolveProjectCard(
-                                context,
-                                task,
-                                friendProblem,
-                              )
-                            else if (_subIndex == subs.length - 1)
-                              _buildLockedQnaCard(
-                                context,
-                                subs.length,
-                                doneSubsCount,
-                              ),
-                          ],
-                        ] else ...[
-                          _LessonGuideCard(guide: guide),
-                          const SizedBox(height: 14),
-                          _CodeCard(code: fallbackLesson.example),
-                        ],
+                      const SizedBox(height: 18),
+
+                      if (sections.isNotEmpty)
+                        for (var i = 0; i < sections.length; i++) ...[
+                          Container(
+                            key: _sectionKeys[i],
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: context.appSurface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: context.appBorder),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  sections[i]['heading'] ?? 'Section ${i + 1}',
+                                  style: TextStyle(
+                                    color: context.appText,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.25,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  sections[i]['body'] ?? '',
+                                  style: TextStyle(
+                                    color: context.appText,
+                                    fontSize: 14.5,
+                                    height: 1.58,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ]
+                      else ...[
+                        _LessonGuideCard(guide: guide),
+                        const SizedBox(height: 14),
                       ],
-                    ),
+
+                      // Try it Yourself (Live Demo) ONLY for topics with runnable examples
+                      if (hasExamples) ...[
+                        const SizedBox(height: 4),
+                        _buildTryItYourselfCard(context, examples),
+                        const SizedBox(height: 18),
+                      ],
+
+                      // End-of-chapter status: NEVER show "Topic Complete" prematurely
+                      if (topicFinished && task != null)
+                        _buildTopicCompletedCard(
+                          context,
+                          task: task,
+                          friendProblem: friendProblem,
+                          hasQna: hasQna,
+                          onNext: () => _openNextTopic(totalCount),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.all(15),
+                          decoration: BoxDecoration(
+                            color: context.appSubtle,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: context.appBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.menu_book_outlined,
+                                color: context.appMuted,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  hasQna
+                                      ? 'Finish reading this full chapter above, then tap "Mark Topic Complete" below to unlock Q&A for ${task.title}.'
+                                      : 'Finish reviewing this chapter above, then tap "Mark Topic Complete" below to continue.',
+                                  style: TextStyle(
+                                    color: context.appMuted,
+                                    fontSize: 12.5,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ),
 
-                _buildBottomNav(
+                _buildChapterBottomBar(
                   context,
-                  task,
-                  subs,
-                  topicFinished,
-                  doneSubsCount,
+                  task: task,
+                  topicFinished: topicFinished,
+                  hasQna: hasQna,
+                  totalCount: totalCount,
                 ),
               ],
             ),
           ),
 
-          if ((currentSub != null && _shouldShowLiveDemo(currentSub)) ||
-              task == null)
+          if (hasExamples)
             Positioned(
               left: 0,
               bottom: 0,
@@ -4248,43 +4979,49 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
-  bool _shouldShowLiveDemo(SubTopicItem sub) =>
-      sub.kind == 'demo' || sub.kind == 'activity';
-
-  Widget _buildSubTopicHeader(BuildContext context, SubTopicItem sub) {
-    final isDone = widget.learner.completedSubTopics.contains(sub.id);
-    final kindTitle = switch (sub.kind) {
-      'demo' => 'DEMO',
-      'workings' => 'WORKINGS',
-      'activity' => 'ACTIVITY',
-      _ => 'CONCEPT',
-    };
-
+  Widget _buildChapterHeader(
+    BuildContext context, {
+    required ContentTask? task,
+    required String fallbackTitle,
+    required bool topicFinished,
+    required int index,
+    required int totalCount,
+  }) {
+    final stageLabel =
+        (task?.stageId ?? 'stage-1').replaceAll('stage-', '').toUpperCase();
+    final mins = task?.minutes ?? 6;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Text(
-              kindTitle,
-              style: const TextStyle(
-                color: success,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.0,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: success.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'STAGE $stageLabel · CHAPTER ${index + 1}/$totalCount · $mins MIN READ',
+                style: const TextStyle(
+                  color: success,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
             const Spacer(),
-            if (isDone)
+            if (topicFinished)
               const Row(
                 children: [
-                  Icon(Icons.check_rounded, color: success, size: 15),
-                  SizedBox(width: 3),
+                  Icon(Icons.check_circle_rounded, color: success, size: 16),
+                  SizedBox(width: 4),
                   Text(
-                    'Done',
+                    'Completed',
                     style: TextStyle(
                       color: success,
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -4292,141 +5029,40 @@ class _LessonScreenState extends State<LessonScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
         Text(
-          sub.title,
+          task?.title ?? fallbackTitle,
           style: TextStyle(
             color: context.appText,
-            fontSize: 21,
+            fontSize: 24,
             fontWeight: FontWeight.w900,
-            height: 1.2,
+            height: 1.18,
           ),
         ),
-      ],
-    );
-  }
-
-  List<Widget> _buildAdaptedTeachCards(BuildContext context, SubTopicItem sub) {
-    final conceptCard = _buildConceptCard(context, sub);
-    final workingsCard = _buildWorkingsCard(context, sub);
-    final showDemo = _shouldShowLiveDemo(sub);
-    if (!showDemo) {
-      return [
-        conceptCard,
-        const SizedBox(height: 12),
-        workingsCard,
-      ];
-    }
-
-    final demoCard = _buildLiveDemoCard(context, sub);
-    return switch (widget.learner.learningStyle) {
-      'Examples first' => [
-        demoCard,
-        const SizedBox(height: 12),
-        conceptCard,
-        const SizedBox(height: 12),
-        workingsCard,
-      ],
-      'Hands-on' => [
-        conceptCard,
-        const SizedBox(height: 12),
-        demoCard,
-        const SizedBox(height: 12),
-        workingsCard,
-      ],
-      _ => [
-        conceptCard,
-        const SizedBox(height: 12),
-        workingsCard,
-        const SizedBox(height: 12),
-        demoCard,
-      ],
-    };
-  }
-
-  Widget _buildConceptCard(BuildContext context, SubTopicItem sub) {
-    final hasDemo = _shouldShowLiveDemo(sub);
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: context.appSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.appBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Concept',
-            style: TextStyle(
-              color: context.appMuted,
-              fontWeight: FontWeight.w800,
-              fontSize: 11.5,
-              letterSpacing: 0.4,
-            ),
-          ),
+        if (task != null && task.overview.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
-            sub.concept,
-            style: TextStyle(
-              color: context.appText,
-              fontSize: 14.5,
-              height: 1.5,
-            ),
-          ),
-          if (hasDemo &&
-              (widget.learner.isBeginnerProfile ||
-                  widget.learner.hasCodedBefore == 'No')) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Tip: Tap Run on the Live Demo to see how it executes.',
-              style: TextStyle(
-                color: success,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWorkingsCard(BuildContext context, SubTopicItem sub) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: context.appSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.appBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'How it works',
+            task.overview,
             style: TextStyle(
               color: context.appMuted,
-              fontWeight: FontWeight.w800,
-              fontSize: 11.5,
-              letterSpacing: 0.4,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            sub.workings,
-            style: TextStyle(
-              color: context.appText,
               fontSize: 13.5,
-              height: 1.55,
+              height: 1.45,
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _buildLiveDemoCard(BuildContext context, SubTopicItem sub) {
+  Widget _buildTryItYourselfCard(
+    BuildContext context,
+    List<Map<String, String>> examples,
+  ) {
+    final currentEx = examples.isNotEmpty
+        ? examples[_exampleIndex.clamp(0, examples.length - 1)]
+        : const <String, String>{};
+    final exTitle = currentEx['title'] ?? 'Try it Yourself';
+    final exExplanation = currentEx['explanation'] ?? '';
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A),
@@ -4442,19 +5078,21 @@ class _LessonScreenState extends State<LessonScreen> {
             color: const Color(0xFF1A2436),
             child: Row(
               children: [
-                const Text(
-                  'Live Demo',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                Expanded(
+                  child: Text(
+                    'Try it Yourself · $exTitle',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 TextButton(
                   onPressed: () {
                     setState(() {
-                      _demoController.text = sub.demoCode;
+                      _demoController.text = _initialCode;
                       _demoOutput = null;
                       _demoHadError = false;
                     });
@@ -4506,6 +5144,21 @@ class _LessonScreenState extends State<LessonScreen> {
               ],
             ),
           ),
+          if (examples.length > 1)
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Wrap(
+                spacing: 6,
+                children: [
+                  for (var i = 0; i < examples.length; i++)
+                    ChoiceChip(
+                      label: Text('Example ${i + 1}'),
+                      selected: i == _exampleIndex,
+                      onSelected: (_) => _selectExample(i),
+                    ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(13),
             child: TextField(
@@ -4526,97 +5179,69 @@ class _LessonScreenState extends State<LessonScreen> {
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(13, 9, 13, 11),
-            decoration: const BoxDecoration(
-              color: Color(0xFF090E1A),
-              border: Border(top: BorderSide(color: Color(0xFF1E293B))),
+          if (_demoOutput != null || exExplanation.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.fromLTRB(13, 9, 13, 11),
+              decoration: const BoxDecoration(
+                color: Color(0xFF090E1A),
+                border: Border(top: BorderSide(color: Color(0xFF1E293B))),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_demoOutput != null) ...[
+                    Text(
+                      _demoHadError ? 'ERROR' : 'OUTPUT',
+                      style: TextStyle(
+                        color: _demoHadError
+                            ? Colors.redAccent
+                            : const Color(0xFF64748B),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      _demoOutput!,
+                      style: TextStyle(
+                        color: _demoHadError
+                            ? Colors.redAccent
+                            : Colors.greenAccent,
+                        fontFamily: 'monospace',
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                  if (exExplanation.isNotEmpty) ...[
+                    if (_demoOutput != null) const SizedBox(height: 6),
+                    Text(
+                      exExplanation,
+                      style: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 11.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _demoOutput != null
-                      ? (_demoHadError ? 'ERROR' : 'OUTPUT')
-                      : 'OUTPUT PREVIEW',
-                  style: TextStyle(
-                    color: _demoHadError
-                        ? Colors.redAccent
-                        : const Color(0xFF64748B),
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.9,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SelectableText(
-                  _demoOutput ?? sub.demoOutput,
-                  style: TextStyle(
-                    color: _demoHadError
-                        ? Colors.redAccent
-                        : (_demoOutput != null
-                            ? Colors.greenAccent
-                            : const Color(0xFFCBD5E1)),
-                    fontFamily: 'monospace',
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildLockedQnaCard(
-    BuildContext context,
-    int totalSubs,
-    int doneSubs,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: context.appSubtle,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.appBorder),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.lock_outline_rounded, color: context.appMuted, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Q&A & Project Training Locked',
-                  style: TextStyle(
-                    color: context.appText,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Finish all $totalSubs sub-topics ($doneSubs/$totalSubs completed) to unlock Q&A.',
-                  style: TextStyle(color: context.appMuted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildProblemSolveProjectCard(
-    BuildContext context,
-    ContentTask task,
-    String friendProblem,
-  ) {
-    final projectTitle = task.project['title'] as String? ?? 'Mini Project';
+  Widget _buildTopicCompletedCard(
+    BuildContext context, {
+    required ContentTask task,
+    required String friendProblem,
+    required bool hasQna,
+    required VoidCallback onNext,
+  }) {
+    final projectTitle = task.project['title'] as String? ?? '';
+    final hasProject = projectTitle.trim().isNotEmpty;
     final projectScenario = task.project['scenario'] as String? ?? '';
     final steps = (task.project['steps'] as List? ?? const [])
         .map((e) => e.toString())
@@ -4638,7 +5263,9 @@ class _LessonScreenState extends State<LessonScreen> {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'Topic Complete · $projectTitle',
+                  hasProject
+                      ? '${task.title} Completed · $projectTitle'
+                      : '${task.title} Completed',
                   style: TextStyle(
                     color: context.appText,
                     fontSize: 14.5,
@@ -4675,6 +5302,41 @@ class _LessonScreenState extends State<LessonScreen> {
               ),
           ],
           const SizedBox(height: 12),
+          if (hasProject) ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProjectWorkspaceScreen(
+                      learner: widget.learner,
+                      projectId: task.id,
+                      projectData: task.project,
+                      parentTask: task,
+                      onAskTutor: widget.onAskTutor,
+                      onChanged: widget.onChanged,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.build_rounded, size: 16),
+                label: Text(
+                  'Build Project: $projectTitle →',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Row(
             children: [
               Expanded(
@@ -4692,7 +5354,7 @@ class _LessonScreenState extends State<LessonScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton(
-                  onPressed: () => _openQuestions(context, task),
+                  onPressed: hasQna ? () => _openQuestions(context, task) : onNext,
                   style: FilledButton.styleFrom(
                     backgroundColor: success,
                     foregroundColor: Colors.white,
@@ -4702,9 +5364,9 @@ class _LessonScreenState extends State<LessonScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: const Text(
-                    'Start Q&A',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  child: Text(
+                    hasQna ? 'Start Q&A' : 'Next Topic →',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -4715,18 +5377,13 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
-  Widget _buildBottomNav(
-    BuildContext context,
-    ContentTask? task,
-    List<SubTopicItem> subs,
-    bool topicFinished,
-    int doneSubsCount,
-  ) {
-    final isLastSub = subs.isEmpty || _subIndex >= subs.length - 1;
-    final remainingCount = subs.isNotEmpty
-        ? (subs.length - doneSubsCount).clamp(0, subs.length)
-        : 0;
-
+  Widget _buildChapterBottomBar(
+    BuildContext context, {
+    required ContentTask? task,
+    required bool topicFinished,
+    required bool hasQna,
+    required int totalCount,
+  }) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
       decoration: BoxDecoration(
@@ -4735,95 +5392,85 @@ class _LessonScreenState extends State<LessonScreen> {
       ),
       child: Row(
         children: [
-          if (_subIndex > 0) ...[
-            OutlinedButton(
-              onPressed: () => _selectSubTopic(_subIndex - 1),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(74, 46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
+          if (!topicFinished)
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _markChapterFinished(task),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: Text(
+                  hasQna
+                      ? 'Mark Topic Complete & Unlock Q&A'
+                      : 'Mark Topic Complete',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: success,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size(0, 46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
                 ),
               ),
-              child: const Text('Prev'),
-            ),
-            const SizedBox(width: 10),
+            )
+          else ...[
+            if (hasQna && task != null) ...[
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _openQuestions(context, task),
+                  icon: const Icon(Icons.quiz_outlined, size: 17),
+                  label: Text(
+                    'Start ${task.title} Q&A →',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: success,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton(
+                onPressed: () => _openNextTopic(totalCount),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(80, 46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                child: Text(widget.index + 1 < totalCount ? 'Next →' : 'Done'),
+              ),
+            ] else
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => _openNextTopic(totalCount),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: success,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  child: Text(
+                    widget.index + 1 < totalCount ? 'Next Topic →' : 'Done ✓',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
           ],
-          Expanded(
-            child: FilledButton(
-              onPressed: () async {
-                if (_currentSub != null) {
-                  await widget.learner.completeSubTopic(_currentSub!.id);
-                }
-
-                if (!isLastSub) {
-                  _selectSubTopic(_subIndex + 1);
-                  widget.onChanged();
-                  return;
-                }
-
-                // Check if any earlier sub-topics are still unfinished
-                if (subs.isNotEmpty) {
-                  final firstMissing = subs.indexWhere(
-                    (s) => !widget.learner.completedSubTopics.contains(s.id),
-                  );
-                  if (firstMissing != -1) {
-                    _selectSubTopic(firstMissing);
-                    widget.onChanged();
-                    return;
-                  }
-                }
-
-                // All sub-topics completed -> finish topic & unlock Q&A
-                await widget.learner.completeLesson(widget.index);
-                widget.onChanged();
-                if (!mounted) return;
-                setState(() {});
-                if (topicFinished) {
-                  if (task != null && context.mounted) {
-                    _openQuestions(context, task);
-                  } else if (context.mounted) {
-                    _openPractice(context);
-                  }
-                }
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: success,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                minimumSize: const Size(0, 46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
-                ),
-              ),
-              child: Text(
-                !isLastSub
-                    ? 'Next (${_subIndex + 2}/${subs.length}) →'
-                    : (topicFinished
-                        ? 'Start Q&A Training →'
-                        : (remainingCount > 1
-                            ? 'Continue remaining ($remainingCount left) →'
-                            : 'Finish Topic & Unlock Q&A ✓')),
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
-
-  void _openPractice(BuildContext context) => Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => PracticeScreen(
-        learner: learnerOrWidget,
-        lessonIndex: widget.index,
-        standalone: true,
-        onChanged: widget.onChanged,
-      ),
-    ),
-  );
-
-  LearnerState get learnerOrWidget => widget.learner;
 
   void _openQuestions(BuildContext context, ContentTask task) {
     if (!widget.learner.isTopicFinished(task)) {
@@ -4893,9 +5540,52 @@ class _QuestionPracticeScreenState extends State<QuestionPracticeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.task.hasQna || widget.task.practicals.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text('${widget.task.title} · Q&A')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.menu_book_rounded,
+                  size: 42,
+                  color: context.appMuted,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'No Q&A required for this topic',
+                  style: TextStyle(
+                    color: context.appText,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${widget.task.title} is a conceptual & workflow chapter.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: context.appMuted,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Back to Topic'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     if (!widget.learner.isTopicFinished(widget.task)) {
-      final totalSubs = widget.task.subTopics.length;
-      final doneSubs = widget.learner.completedSubTopicsCount(widget.task);
       return Scaffold(
         appBar: AppBar(title: Text('${widget.task.title} · Q&A')),
         body: Center(
@@ -4920,7 +5610,7 @@ class _QuestionPracticeScreenState extends State<QuestionPracticeScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Complete all $totalSubs sub-topics ($doneSubs/$totalSubs done) before attending Q&A.',
+                  'Complete the full "${widget.task.title}" topic before attending Q&A.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: context.appMuted,
@@ -5884,10 +6574,28 @@ class _PracticeScreenState extends State<PracticeScreen> {
     super.dispose();
   }
 
+  ContentTask? _latestFinishedQnaTask() {
+    final tasks = activeContentPack?.tasks ?? const <ContentTask>[];
+    for (var i = tasks.length - 1; i >= 0; i--) {
+      final t = tasks[i];
+      if (t.hasQna &&
+          t.practicals.isNotEmpty &&
+          widget.learner.isTopicFinished(t)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
   int? _latestFinishedIndex() {
     final tasks = activeContentPack?.tasks ?? const <ContentTask>[];
     final count = tasks.isNotEmpty ? tasks.length : lessons.length;
     for (var i = count - 1; i >= 0; i--) {
+      if (tasks.isNotEmpty &&
+          i < tasks.length &&
+          (!tasks[i].hasQna || tasks[i].practicals.isEmpty)) {
+        continue;
+      }
       if (widget.learner.isTopicFinishedByIndex(i)) {
         return i.clamp(0, lessons.length - 1).toInt();
       }
@@ -5897,11 +6605,17 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final finishedQnaTask = _latestFinishedQnaTask();
     final bool topicUnlocked;
     int effectiveIdx = index;
     if (widget.standalone) {
       topicUnlocked = widget.learner.isTopicFinishedByIndex(index);
-    } else if (widget.learner.isTopicFinishedByIndex(index)) {
+    } else if (finishedQnaTask != null) {
+      final tasks = activeContentPack?.tasks ?? const <ContentTask>[];
+      final tIdx = tasks.indexWhere((t) => t.id == finishedQnaTask.id);
+      if (tIdx >= 0) {
+        effectiveIdx = tIdx.clamp(0, lessons.length - 1).toInt();
+      }
       topicUnlocked = true;
     } else {
       final finished = _latestFinishedIndex();
@@ -5996,7 +6710,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          if (!widget.standalone)
+          if (!widget.standalone) ...[
             Text(
               'Daily practice',
               style: TextStyle(
@@ -6005,6 +6719,88 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 color: context.appText,
               ),
             ),
+            if (finishedQnaTask != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: context.appSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: success.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: success.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.quiz_outlined,
+                        color: success,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${finishedQnaTask.title} · Q&A Ready',
+                            style: TextStyle(
+                              color: context.appText,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${finishedQnaTask.practicals.where((q) => widget.learner.passedPracticalQuestions.contains(q.id)).length}/${finishedQnaTask.practicals.length} questions passed from this completed topic',
+                            style: TextStyle(
+                              color: context.appMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => QuestionPracticeScreen(
+                            learner: widget.learner,
+                            task: finishedQnaTask,
+                            onChanged: widget.onChanged,
+                            onAskTutor: (_) => Navigator.of(context).pop(),
+                          ),
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: success,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                      ),
+                      child: const Text(
+                        'Start Q&A',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
           const SizedBox(height: 8),
           Text(
             'EXERCISE  ·  ${lesson.id}',
@@ -6556,19 +7352,26 @@ class _TutorScreenState extends State<TutorScreen> {
   @override
   void initState() {
     super.initState();
-    tutor
-      ..onlineEnabled = widget.learner.onlineTutorEnabled
-      ..onlineProvider = widget.learner.onlineTutorProvider
-      ..onlineApiKey = widget.learner.onlineTutorApiKey;
     lifecycleListener = AppLifecycleListener(onStateChange: _handleLifecycle);
     input.text = widget.initialQuestion ?? '';
     messages = [
       _TutorMessage(
         false,
-        'Hey ${widget.learner.username}, I’m ${widget.learner.buddyName}. Ask any Python programming question — I work both online and offline.',
+        'Hey ${widget.learner.username}, I’m ${widget.learner.buddyName} — your 100% local Python assistant. Works completely offline & online with zero external API keys.',
         source: tutor.activeModeLabel,
       ),
     ];
+    tutor.tryAutoLoadLocalModel().then((loaded) {
+      if (!mounted) return;
+      if (loaded) {
+        setState(() {
+          statusMessage = null;
+          if (messages.isNotEmpty) {
+            messages.first.source = tutor.activeModeLabel;
+          }
+        });
+      }
+    });
   }
 
   @override
@@ -7075,131 +7878,117 @@ class _TutorScreenState extends State<TutorScreen> {
     final controller = TextEditingController(
       text: widget.learner.tutorInstructions,
     );
-    final apiKeyController = TextEditingController(
-      text: widget.learner.onlineTutorApiKey,
-    );
-    var onlineOn = widget.learner.onlineTutorEnabled;
-    var provider = widget.learner.onlineTutorProvider;
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Tutor Settings'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Online + Offline Hybrid',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: const Text(
-                    'Uses live Python Q&A / AI when online, and falls back offline anytime.',
-                    style: TextStyle(fontSize: 11.5),
-                  ),
-                  value: onlineOn,
-                  onChanged: (v) => setDialogState(() => onlineOn = v),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Local AI Tutor Settings'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: context.appSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: context.appBorder),
                 ),
-                if (onlineOn) ...[
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Optional AI API Key (Gemini / OpenAI / Groq)',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final p in ['gemini', 'openai', 'groq'])
-                        ChoiceChip(
-                          label: Text(p.toUpperCase()),
-                          selected: provider == p,
-                          onSelected: (_) =>
-                              setDialogState(() => provider = p),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: apiKeyController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: '${provider.toUpperCase()} API Key (Optional)',
-                      hintText: 'Leave blank for built-in Q&A lookup',
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                const Text(
-                  'Teaching Style',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: controller,
-                  maxLines: 3,
-                  maxLength: 240,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Give short hints first, then an example.',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                Wrap(
-                  spacing: 6,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _PreferenceChip(
-                      label: 'Short answers',
-                      onTap: () => controller.text =
-                          'Keep answers short and use simple words.',
+                    Row(
+                      children: [
+                        Icon(
+                          tutor.isReady
+                              ? Icons.memory_rounded
+                              : Icons.offline_bolt_rounded,
+                          size: 18,
+                          color: tutor.isReady
+                              ? AppColors.green
+                              : AppColors.violet,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tutor.isReady
+                                ? 'On-Device LLM Active'
+                                : 'Local Python Engine Active',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    _PreferenceChip(
-                      label: 'More examples',
-                      onTap: () => controller.text =
-                          'Use extra everyday examples step by step.',
-                    ),
-                    _PreferenceChip(
-                      label: 'Hints first',
-                      onTap: () => controller.text =
-                          'Give hints before showing a full solution.',
+                    const SizedBox(height: 6),
+                    Text(
+                      tutor.isReady
+                          ? 'Running locally via GGUF (${tutor.selectedModel?.fileName ?? 'cached'}). Works identically online & offline.'
+                          : 'Runs locally with zero external API keys. Optionally download the on-device GGUF model from the top bar for open-ended LLM answers.',
+                      style: TextStyle(fontSize: 11.5, color: context.appMuted),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Teaching Style',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: controller,
+                maxLines: 3,
+                maxLength: 240,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Give short hints first, then an example.',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  _PreferenceChip(
+                    label: 'Short answers',
+                    onTap: () => controller.text =
+                        'Keep answers short and use simple words.',
+                  ),
+                  _PreferenceChip(
+                    label: 'More examples',
+                    onTap: () => controller.text =
+                        'Use extra everyday examples step by step.',
+                  ),
+                  _PreferenceChip(
+                    label: 'Hints first',
+                    onTap: () => controller.text =
+                        'Give hints before showing a full solution.',
+                  ),
+                ],
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save'),
-            ),
-          ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
+        ],
       ),
     );
     if (saved == true) {
       widget.learner.tutorInstructions = controller.text.trim();
-      widget.learner.onlineTutorEnabled = onlineOn;
-      widget.learner.onlineTutorProvider = provider;
-      widget.learner.onlineTutorApiKey = apiKeyController.text.trim();
-      tutor
-        ..onlineEnabled = onlineOn
-        ..onlineProvider = provider
-        ..onlineApiKey = apiKeyController.text.trim();
       await widget.learner.save();
       if (mounted) setState(() {});
     }
     controller.dispose();
-    apiKeyController.dispose();
   }
 
   void _scrollToBottom() {

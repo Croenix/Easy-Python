@@ -94,8 +94,8 @@ class PersonalizationEngine {
   };
 
   static int roadmapStartIndexForLevel(String level) => switch (level) {
-    'Intermediate' => 7, // Stage 2 Topic 8 (0-indexed: 7)
-    'Advanced' => 12,    // Stage 3 Topic 13 (0-indexed: 12)
+    'Intermediate' => 8, // Stage 2 Topic 9 (0-indexed: 8)
+    'Advanced' => 13,    // Stage 3 Topic 14 (0-indexed: 13)
     _ => 0,              // Stage 1 Topic 1 (0-indexed: 0)
   };
 

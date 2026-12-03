@@ -12,7 +12,7 @@ void main() {
   });
 
   test('checks multiple choice and yes/no answers deterministically', () {
-    final task = pack.tasks.first;
+    final task = pack.tasks[1];
     expect(
       evaluator.evaluate(task.practicals[0], 'print("Hi")').isCorrect,
       isTrue,
@@ -25,7 +25,7 @@ void main() {
   });
 
   test('short answers need the similarity threshold and required keywords', () {
-    final item = pack.tasks[1].practicals[1];
+    final item = pack.tasks[2].practicals[1];
     final accepted = evaluator.evaluate(
       item,
       'Check the output after running it.',
@@ -40,7 +40,7 @@ void main() {
   });
 
   test('code correctness comes from runner output, not answer text', () {
-    final item = pack.tasks.first.practicals[2];
+    final item = pack.tasks[1].practicals[2];
     expect(evaluator.evaluate(item, 'anything').isCorrect, isFalse);
     expect(
       evaluator

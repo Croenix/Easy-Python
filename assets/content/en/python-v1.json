@@ -30,27 +30,286 @@
         {
           "id": "L1-01",
           "title": "Introduction",
-          "subtitle": "History, setup, who created Python & first program",
-          "stageId": "stage-1",
           "order": 1,
-          "minutes": 8,
-          "overview": "Python is a modern, high-level programming language designed for readability and clarity. Discover who created Python, how it executes your instructions, and write your first functioning program.",
+          "minutes": 4,
+          "stageId": "stage-1",
+          "subtitle": "What Python is, why developers use it & how it compares",
+          "overview": "Understand what Python is, real-world areas where it shines, and why its clean syntax makes it ideal for beginners and engineers before writing your first command.",
           "lesson": [
             {
-              "heading": "Who Created Python?",
-              "body": "Python was created by Dutch programmer Guido van Rossum in the late 1980s at Centrum Wiskunde & Informatica (CWI) in the Netherlands. Its initial release arrived in 1991. Van Rossum named the language after the British comedy troupe Monty Python's Flying Circus because he wanted programming to be engaging and enjoyable."
+              "heading": "What is Python?",
+              "body": "Python is a popular, readable programming language created by Guido van Rossum and released in 1991. It is used worldwide for web development (server-side), software engineering, automation scripts, data analysis, and artificial intelligence."
             },
             {
-              "heading": "The Core Philosophy & The Zen of Python",
-              "body": "Unlike older languages that required complex boilerplate, Python follows the principle that 'Readability counts' and 'Simple is better than complex'. Python uses clean indentation rather than brackets to structure code, making it read almost like plain English."
+              "heading": "What can Python do?",
+              "body": "Python can run on a server to create web applications, automate repetitive workflows, connect to databases, and read or modify files. It can also handle big data, complex mathematics, rapid prototyping, and production-ready software."
             },
             {
-              "heading": "How Python Runs Your Code",
-              "body": "Python is an interpreted language. When you run a script, the Python virtual machine compiles your plain text instructions into internal bytecode (.pyc) and executes it line by line from top to bottom."
+              "heading": "Why Python?",
+              "body": "Python works across platforms (Windows, Mac, Linux, Raspberry Pi) and uses clean, English-like syntax that lets you write programs with fewer lines than most languages. Because Python runs on an interpreter, code runs directly without a separate compile step and supports procedural, object-oriented, and functional styles."
             },
             {
-              "heading": "Your First Program",
-              "body": "The built-in print() function tells Python to output text to standard output. String literals are enclosed in matching double or single quotation marks inside the parentheses."
+              "heading": "Good to know",
+              "body": "The current major version is Python 3, which this course teaches. Python uses indentation (leading spaces) to define code structure instead of curly brackets {} used by languages like C or Java."
+            },
+            {
+              "heading": "Python Syntax Compared",
+              "body": "Python prioritizes readability and closeness to English. Unlike Java or C#, Python ends commands cleanly with a new line rather than semicolons ; and prepares you to start outputting messages in the very next topic."
+            }
+          ],
+          "examples": [],
+          "practicals": [],
+          "hasQna": false,
+          "project": {
+            "friendPrompt": "Hey {name}, ready to explore what Python is used for before we start writing print() instructions in the next chapter?"
+          },
+          "subTopics": [
+            {
+              "id": "L1-01-s1",
+              "title": "What is Python?",
+              "kind": "concept",
+              "levelTag": "Beginner",
+              "concept": "Python is a readable, high-level language used for apps, data, AI, and automation.",
+              "workings": "1. You write plain English-like instructions.\n2. Python reads them line by line.\n3. The computer runs each line in order.",
+              "demoCode": "print(\"Python is simple!\")",
+              "demoOutput": "Python is simple!",
+              "trainingQuestion": "Why do beginners love Python?",
+              "trainingOptions": [
+                "It reads almost like English",
+                "It only runs on phones",
+                "It needs curly braces everywhere"
+              ],
+              "trainingAnswer": "It reads almost like English",
+              "trainingHint": "Think about Python's core motto: Readability counts."
+            },
+            {
+              "id": "L1-01-s2",
+              "title": "Who Created Python?",
+              "kind": "concept",
+              "levelTag": "Beginner",
+              "concept": "Guido van Rossum created Python in 1989 and first released it in 1991.",
+              "workings": "1. Named after Monty Python comedy.\n2. Designed to make coding fun and clear.\n3. Maintained today by a global community.",
+              "demoCode": "creator = \"Guido van Rossum\"\nprint(\"Created by:\", creator)",
+              "demoOutput": "Created by: Guido van Rossum",
+              "trainingQuestion": "In which year was Python first released?",
+              "trainingOptions": [
+                "1991",
+                "2008",
+                "1975"
+              ],
+              "trainingAnswer": "1991",
+              "trainingHint": "Guido began in late 1989 and released 0.9.0 in 1991."
+            },
+            {
+              "id": "L1-01-s3",
+              "title": "First print() Statement",
+              "kind": "concept",
+              "levelTag": "Beginner",
+              "concept": "print() displays text or numbers on the screen.",
+              "workings": "1. Write print followed by parentheses ().\n2. Put your message inside quotes.\n3. Python prints the text without quotes.",
+              "demoCode": "print(\"Hello, World!\")",
+              "demoOutput": "Hello, World!",
+              "trainingQuestion": "Which line prints Hi cleanly?",
+              "trainingOptions": [
+                "print(\"Hi\")",
+                "echo(\"Hi\")",
+                "show \"Hi\""
+              ],
+              "trainingAnswer": "print(\"Hi\")",
+              "trainingHint": "Always use print() with parentheses."
+            },
+            {
+              "id": "L1-01-s4",
+              "title": "Single vs Double Quotes",
+              "kind": "concept",
+              "levelTag": "Beginner",
+              "concept": "Both single quotes ('...') and double quotes (\"...\") create text strings.",
+              "workings": "1. Match the same quote at start and end.\n2. Use double quotes when text contains an apostrophe.\n3. Mismatched quotes raise a SyntaxError.",
+              "demoCode": "print('Single quotes work')\nprint(\"It's easy!\")",
+              "demoOutput": "Single quotes work\nIt's easy!",
+              "trainingQuestion": "Which quote pair is valid in Python?",
+              "trainingOptions": [
+                "\"Hello\"",
+                "\"Hello'",
+                "'Hello\""
+              ],
+              "trainingAnswer": "\"Hello\"",
+              "trainingHint": "Opening and closing quotes must match."
+            },
+            {
+              "id": "L1-01-s5",
+              "title": "How Python Executes Lines",
+              "kind": "concept",
+              "levelTag": "Beginner",
+              "concept": "Python is an interpreted language that runs top-to-bottom, one line at a time.",
+              "workings": "1. Line 1 runs first.\n2. Line 2 runs next.\n3. If any line has an error, Python stops there.",
+              "demoCode": "print(\"Step 1: Start\")\nprint(\"Step 2: Learn\")\nprint(\"Step 3: Build\")",
+              "demoOutput": "Step 1: Start\nStep 2: Learn\nStep 3: Build",
+              "trainingQuestion": "Which line runs first in a 3-line script?",
+              "trainingOptions": [
+                "Line 1 (top)",
+                "Line 3 (bottom)",
+                "Random order"
+              ],
+              "trainingAnswer": "Line 1 (top)",
+              "trainingHint": "Execution flows from top to bottom."
+            },
+            {
+              "id": "L1-01-s6",
+              "title": "Python Indentation Basics",
+              "kind": "concept",
+              "levelTag": "Core",
+              "concept": "Python uses leading spaces (indentation) instead of braces {} to group code blocks.",
+              "workings": "1. Top-level code starts at column 0.\n2. Inside blocks (like if/for), indent 4 spaces.\n3. Extra random spaces at top-level cause an error.",
+              "demoCode": "if True:\n    print(\"Indented 4 spaces!\")",
+              "demoOutput": "Indented 4 spaces!",
+              "trainingQuestion": "How many spaces are standard for Python indentation?",
+              "trainingOptions": [
+                "4 spaces",
+                "0 spaces inside blocks",
+                "10 tabs"
+              ],
+              "trainingAnswer": "4 spaces",
+              "trainingHint": "PEP 8 recommends 4 spaces per indent level."
+            },
+            {
+              "id": "L1-01-s7",
+              "title": "Writing Comments (#)",
+              "kind": "concept",
+              "levelTag": "Beginner",
+              "concept": "Comments start with # and are skipped by Python when running code.",
+              "workings": "1. Anything after # on a line is ignored.\n2. Use comments to explain WHY code exists.\n3. Great for leaving quick reminders.",
+              "demoCode": "# This line is ignored by Python\nprint(\"Code still runs!\") # Inline note",
+              "demoOutput": "Code still runs!",
+              "trainingQuestion": "What symbol starts a Python comment?",
+              "trainingOptions": [
+                "#",
+                "//",
+                "/*"
+              ],
+              "trainingAnswer": "#",
+              "trainingHint": "Python uses the hash/pound sign #."
+            },
+            {
+              "id": "L1-01-s8",
+              "title": "Printing Multiple Items",
+              "kind": "concept",
+              "levelTag": "Core",
+              "concept": "Pass multiple values separated by commas into print() to display them together.",
+              "workings": "1. Separate items with commas.\n2. Python inserts a space between items automatically.\n3. Works for text and numbers together.",
+              "demoCode": "print(\"Age:\", 20, \"Ready:\", True)",
+              "demoOutput": "Age: 20 Ready: True",
+              "trainingQuestion": "What does print(\"Hi\", 5) add between \"Hi\" and 5?",
+              "trainingOptions": [
+                "A space",
+                "A comma",
+                "Nothing"
+              ],
+              "trainingAnswer": "A space",
+              "trainingHint": "print() joins comma-separated arguments with a single space by default."
+            },
+            {
+              "id": "L1-01-s9",
+              "title": "Custom Separator & End",
+              "kind": "concept",
+              "levelTag": "Pro",
+              "concept": "Use sep= and end= inside print() to customize spacing and line endings.",
+              "workings": "1. sep=\"-\" changes the space between items to -.\n2. end=\" \" prevents moving to a new line.\n3. Great for tables and progress bars.",
+              "demoCode": "print(\"A\", \"B\", \"C\", sep=\"-\")\nprint(\"Loading\", end=\"...\")\nprint(\"Done!\")",
+              "demoOutput": "A-B-C\nLoading...Done!",
+              "trainingQuestion": "What does end=\"\" do in print(\"Hi\", end=\"\")?",
+              "trainingOptions": [
+                "Stays on the same line",
+                "Exits Python",
+                "Deletes the text"
+              ],
+              "trainingAnswer": "Stays on the same line",
+              "trainingHint": "By default end=\"\\n\" adds a newline; changing end replaces it."
+            },
+            {
+              "id": "L1-01-s10",
+              "title": "Reading Error Messages",
+              "kind": "concept",
+              "levelTag": "Core",
+              "concept": "When code breaks, Python prints a Traceback showing the line number and error type.",
+              "workings": "1. Look at the bottom line first (e.g. SyntaxError).\n2. Check the line number printed above it.\n3. Fix missing quotes or brackets.",
+              "demoCode": "print(\"No syntax errors here!\")",
+              "demoOutput": "No syntax errors here!",
+              "trainingQuestion": "Where should you look first in a Python Traceback?",
+              "trainingOptions": [
+                "The bottom line with error name",
+                "Only the top timestamp",
+                "Ignore it"
+              ],
+              "trainingAnswer": "The bottom line with error name",
+              "trainingHint": "Python puts the actual error type and reason at the very bottom."
+            },
+            {
+              "id": "L1-01-s11",
+              "title": "Activity: Spot the Bug",
+              "kind": "concept",
+              "levelTag": "Core",
+              "concept": "Training activity: find and fix a broken print statement.",
+              "workings": "1. Read the broken line: print(\"Hello)\n2. Notice the missing closing quote.\n3. Add \" before ).",
+              "demoCode": "print(\"Bug fixed cleanly!\")",
+              "demoOutput": "Bug fixed cleanly!",
+              "trainingQuestion": "What is wrong with print(\"Hello)?",
+              "trainingOptions": [
+                "Missing closing quote \"",
+                "Wrong parentheses",
+                "Needs semicolon"
+              ],
+              "trainingAnswer": "Missing closing quote \"",
+              "trainingHint": "Every opening quote needs a matching closing quote."
+            },
+            {
+              "id": "L1-01-s12",
+              "title": "Problem Solve: Welcome Banner",
+              "kind": "concept",
+              "levelTag": "Pro",
+              "concept": "Mini problem-solving activity combining print, quotes, and separators.",
+              "workings": "1. Print a divider line.\n2. Print a personalized greeting.\n3. Print a status line.",
+              "demoCode": "print(\"====================\")\nprint(\"Welcome to Easy Python!\")\nprint(\"Status:\", \"Online\", sep=\" -> \")",
+              "demoOutput": "====================\nWelcome to Easy Python!\nStatus: -> Online",
+              "trainingQuestion": "What will print(\"Py\", \"3\", sep=\".\") output?",
+              "trainingOptions": [
+                "Py.3",
+                "Py 3",
+                "Py3"
+              ],
+              "trainingAnswer": "Py.3",
+              "trainingHint": "sep=\".\" puts a dot between each item."
+            }
+          ]
+        },
+        {
+          "id": "L1-02",
+          "title": "Output & Printing (print)",
+          "order": 2,
+          "minutes": 6,
+          "stageId": "stage-1",
+          "subtitle": "How print() works, brackets (), quotes & comments",
+          "overview": "Start Python output step by step: learn what print() does, why parentheses () and quotes are essential, how statements execute line by line, and how comments document code.",
+          "lesson": [
+            {
+              "heading": "What is print()? (Python Output)",
+              "body": "The print() instruction is Python's built-in output function. It sends text, numbers, or calculation results from your program to the screen so you can see what your code produces."
+            },
+            {
+              "heading": "Importance of Parentheses ()",
+              "body": "In Python 3, print is a function call, so it MUST always be followed by matching opening ( and closing ) parentheses—for example print(\"Hello\"). These brackets tell Python where the value you want to display starts and ends. Writing print \"Hello\" without () raises a SyntaxError."
+            },
+            {
+              "heading": "Quotes \"\" and '' vs Numbers",
+              "body": "Any words or sentences (strings) placed inside print(...) MUST sit inside matching quotes: print(\"Python\") or print('Python'). Without quotes, Python looks for a variable and raises NameError. Plain numbers like print(42) or print(10 + 5) do not need quotes."
+            },
+            {
+              "heading": "Line-by-Line Statements, sep & end",
+              "body": "Python executes statements from top to bottom, one line at a time, and each print() adds a new line automatically. You can pass multiple comma-separated items like print(\"Score:\", 100) or customize spacing using sep=\"-\" and end=\" \"."
+            },
+            {
+              "heading": "Comments (#) & Your First Output",
+              "body": "Any line or trailing note starting with # is a comment—Python skips it while running your script so you can explain steps clearly. Now that you understand print, parentheses (), and quotes \"\", try running live examples below!"
             }
           ],
           "examples": [
@@ -58,45 +317,56 @@
               "title": "Your first print instruction",
               "code": "print(\"Hello, Python!\")",
               "output": "Hello, Python!",
-              "explanation": "print displays whatever expression is passed inside its parentheses. The quotes tell Python this is a string literal."
+              "explanation": "print is the command name, matching parentheses () pass the argument, and double quotes \"\" mark Hello, Python! as text."
+            },
+            {
+              "title": "Text quotes vs numbers & comments",
+              "code": "# Numbers do not need quotes\nprint(\"Year:\", 2025)",
+              "output": "Year: 2025",
+              "explanation": "Lines starting with # are ignored comments. Commas let print() output text and numbers together inside the same brackets."
             },
             {
               "title": "Multiple output lines",
               "code": "print(\"Welcome to Easy Python!\")\nprint(\"Built for developers.\")",
               "output": "Welcome to Easy Python!\nBuilt for developers.",
-              "explanation": "Python executes instructions in sequence from top to bottom. Each print call produces a new line by default."
+              "explanation": "Python runs print statements in sequence from top to bottom. Each print call starts a new line by default."
             }
           ],
+          "hasQna": true,
           "practicals": [
             {
-              "id": "L1-01-q1",
+              "id": "L1-02-q1",
               "type": "multipleChoice",
-              "prompt": "Which instruction displays a message in Python?",
+              "prompt": "Which instruction displays a message in Python using proper brackets and quotes?",
+              "difficulty": 1,
               "options": [
                 "print(\"Hi\")",
-                "show(\"Hi\")",
-                "message = \"Hi\""
+                "print \"Hi\"",
+                "show(\"Hi\")"
               ],
               "answer": "print(\"Hi\")",
-              "aiExplanation": "Correct! print() is Python's built-in function to display text or values to the terminal."
+              "aiExplanation": "Python 3 uses print() with matching parentheses () and quotes around text."
             },
             {
-              "id": "L1-01-q2",
+              "id": "L1-02-q2",
               "type": "yesNo",
-              "prompt": "Was Python created by Guido van Rossum in the late 1980s?",
-              "answer": "yes",
-              "aiExplanation": "Spot on! Guido van Rossum conceived Python in December 1989 and published version 0.9.0 in 1991."
+              "prompt": "Does Python 3 require matching parentheses () after print to display output?",
+              "difficulty": 1,
+              "answer": "YES",
+              "aiExplanation": "print() is a function call in Python 3, so missing () causes a SyntaxError."
             },
             {
-              "id": "L1-01-q3",
+              "id": "L1-02-q3",
               "type": "code",
               "prompt": "Write one line that displays the text Ready to learn!",
+              "difficulty": 1,
+              "commandPrompt": "print(\"Ready to learn!\")",
               "tests": [
                 {
                   "stdout": "Ready to learn!\n"
                 }
               ],
-              "aiExplanation": "Nice work! You used print(\"Ready to learn!\") with proper parentheses and quotes."
+              "aiExplanation": "Wrap Ready to learn! in quotes inside print(...)."
             }
           ],
           "project": {
@@ -119,251 +389,201 @@
           },
           "subTopics": [
             {
-              "id": "L1-01-s01",
-              "title": "What is Python?",
+              "id": "L1-02-s1",
+              "title": "What print() Does",
               "kind": "concept",
-              "levelTag": "Beginner",
-              "concept": "Python is a readable, high-level language used for apps, data, AI, and automation.",
-              "workings": "1. You write plain English-like instructions.\n2. Python reads them line by line.\n3. The computer runs each line in order.",
-              "demoCode": "print(\"Python is simple!\")",
-              "demoOutput": "Python is simple!",
-              "trainingQuestion": "Why do beginners love Python?",
+              "concept": "print() displays messages, numbers, and results to your output screen.",
+              "workings": "Python evaluates whatever is inside print(...) and writes it cleanly to standard output.",
+              "demoCode": "print(\"Hello, Python!\")",
+              "demoOutput": "Hello, Python!",
+              "trainingQuestion": "Which built-in function sends output to the screen in Python?",
               "trainingOptions": [
-                "It reads almost like English",
-                "It only runs on phones",
-                "It needs curly braces everywhere"
+                "print()",
+                "echo()",
+                "display()"
               ],
-              "trainingAnswer": "It reads almost like English",
-              "trainingHint": "Think about Python's core motto: Readability counts."
+              "trainingAnswer": "print()",
+              "trainingHint": "Think of printing text onto the terminal."
             },
             {
-              "id": "L1-01-s02",
-              "title": "Who Created Python?",
+              "id": "L1-02-s2",
+              "title": "Why Parentheses () Matter",
               "kind": "concept",
-              "levelTag": "Beginner",
-              "concept": "Guido van Rossum created Python in 1989 and first released it in 1991.",
-              "workings": "1. Named after Monty Python comedy.\n2. Designed to make coding fun and clear.\n3. Maintained today by a global community.",
-              "demoCode": "creator = \"Guido van Rossum\"\nprint(\"Created by:\", creator)",
-              "demoOutput": "Created by: Guido van Rossum",
-              "trainingQuestion": "In which year was Python first released?",
+              "concept": "Parentheses () mark a function call and hold the values passed into print().",
+              "workings": "Forgetting ( or ) causes a SyntaxError because Python requires matching brackets around arguments.",
+              "demoCode": "print(\"Brackets work!\")",
+              "demoOutput": "Brackets work!",
+              "trainingQuestion": "What happens if you omit () in Python 3 like print \"Hi\"?",
               "trainingOptions": [
-                "1991",
-                "2008",
-                "1975"
+                "SyntaxError",
+                "Prints normally",
+                "Deletes the line"
               ],
-              "trainingAnswer": "1991",
-              "trainingHint": "Guido began in late 1989 and released 0.9.0 in 1991."
+              "trainingAnswer": "SyntaxError",
+              "trainingHint": "Python 3 enforces function-call parentheses."
             },
             {
-              "id": "L1-01-s03",
-              "title": "First print() Statement",
-              "kind": "demo",
-              "levelTag": "Beginner",
-              "concept": "print() displays text or numbers on the screen.",
-              "workings": "1. Write print followed by parentheses ().\n2. Put your message inside quotes.\n3. Python prints the text without quotes.",
-              "demoCode": "print(\"Hello, World!\")",
-              "demoOutput": "Hello, World!",
-              "trainingQuestion": "Which line prints Hi cleanly?",
-              "trainingOptions": [
-                "print(\"Hi\")",
-                "echo(\"Hi\")",
-                "show \"Hi\""
-              ],
-              "trainingAnswer": "print(\"Hi\")",
-              "trainingHint": "Always use print() with parentheses."
-            },
-            {
-              "id": "L1-01-s04",
-              "title": "Single vs Double Quotes",
-              "kind": "demo",
-              "levelTag": "Beginner",
-              "concept": "Both single quotes ('...') and double quotes (\"...\") create text strings.",
-              "workings": "1. Match the same quote at start and end.\n2. Use double quotes when text contains an apostrophe.\n3. Mismatched quotes raise a SyntaxError.",
-              "demoCode": "print('Single quotes work')\nprint(\"It's easy!\")",
-              "demoOutput": "Single quotes work\nIt's easy!",
-              "trainingQuestion": "Which quote pair is valid in Python?",
-              "trainingOptions": [
-                "\"Hello\"",
-                "\"Hello'",
-                "'Hello\""
-              ],
-              "trainingAnswer": "\"Hello\"",
-              "trainingHint": "Opening and closing quotes must match."
-            },
-            {
-              "id": "L1-01-s05",
-              "title": "How Python Executes Lines",
+              "id": "L1-02-s3",
+              "title": "Double vs Single Quotes",
               "kind": "workings",
-              "levelTag": "Beginner",
-              "concept": "Python is an interpreted language that runs top-to-bottom, one line at a time.",
-              "workings": "1. Line 1 runs first.\n2. Line 2 runs next.\n3. If any line has an error, Python stops there.",
-              "demoCode": "print(\"Step 1: Start\")\nprint(\"Step 2: Learn\")\nprint(\"Step 3: Build\")",
-              "demoOutput": "Step 1: Start\nStep 2: Learn\nStep 3: Build",
-              "trainingQuestion": "Which line runs first in a 3-line script?",
+              "concept": "Text must sit inside matching \"...\" or '...' quotes inside print().",
+              "workings": "Opening with \" and closing with ' fails; keeping both sides identical defines a valid string.",
+              "demoCode": "print('Single quotes work too')",
+              "demoOutput": "Single quotes work too",
+              "trainingQuestion": "Are \"Hello\" and 'Hello' both valid quoted strings in Python?",
               "trainingOptions": [
-                "Line 1 (top)",
-                "Line 3 (bottom)",
-                "Random order"
+                "Yes, as long as both ends match",
+                "No, only double quotes work"
               ],
-              "trainingAnswer": "Line 1 (top)",
-              "trainingHint": "Execution flows from top to bottom."
+              "trainingAnswer": "Yes, as long as both ends match",
+              "trainingHint": "Both quote styles work when paired symmetrically."
             },
             {
-              "id": "L1-01-s06",
-              "title": "Python Indentation Basics",
+              "id": "L1-02-s4",
+              "title": "Missing Quotes (NameError)",
               "kind": "workings",
-              "levelTag": "Core",
-              "concept": "Python uses leading spaces (indentation) instead of braces {} to group code blocks.",
-              "workings": "1. Top-level code starts at column 0.\n2. Inside blocks (like if/for), indent 4 spaces.\n3. Extra random spaces at top-level cause an error.",
-              "demoCode": "if True:\n    print(\"Indented 4 spaces!\")",
-              "demoOutput": "Indented 4 spaces!",
-              "trainingQuestion": "How many spaces are standard for Python indentation?",
+              "concept": "Writing print(hello) without quotes makes Python look for a variable named hello.",
+              "workings": "Always wrap literal words in quotes so Python knows you mean text rather than a variable.",
+              "demoCode": "print(\"Quoted text\")",
+              "demoOutput": "Quoted text",
+              "trainingQuestion": "Why does print(\"Python\") need quotes?",
               "trainingOptions": [
-                "4 spaces",
-                "0 spaces inside blocks",
-                "10 tabs"
+                "So Python treats Python as text instead of a variable",
+                "To speed up execution"
               ],
-              "trainingAnswer": "4 spaces",
-              "trainingHint": "PEP 8 recommends 4 spaces per indent level."
+              "trainingAnswer": "So Python treats Python as text instead of a variable",
+              "trainingHint": "Unquoted names refer to identifiers."
             },
             {
-              "id": "L1-01-s07",
-              "title": "Writing Comments (#)",
+              "id": "L1-02-s5",
+              "title": "Printing Numbers & Math",
               "kind": "demo",
-              "levelTag": "Beginner",
-              "concept": "Comments start with # and are skipped by Python when running code.",
-              "workings": "1. Anything after # on a line is ignored.\n2. Use comments to explain WHY code exists.\n3. Great for leaving quick reminders.",
-              "demoCode": "# This line is ignored by Python\nprint(\"Code still runs!\") # Inline note",
-              "demoOutput": "Code still runs!",
-              "trainingQuestion": "What symbol starts a Python comment?",
+              "concept": "Numbers and arithmetic expressions go directly inside () without quotes.",
+              "workings": "Python computes 5 + 7 first, then passes 12 to print().",
+              "demoCode": "print(5 + 7)",
+              "demoOutput": "12",
+              "trainingQuestion": "What does print(2 * 4) output?",
+              "trainingOptions": [
+                "8",
+                "2 * 4"
+              ],
+              "trainingAnswer": "8",
+              "trainingHint": "Unquoted expressions are evaluated before printing."
+            },
+            {
+              "id": "L1-02-s6",
+              "title": "Multiple Statements Top-to-Bottom",
+              "kind": "demo",
+              "concept": "Python runs lines sequentially; each print() starts a new output line.",
+              "workings": "Place consecutive print() calls on separate lines.",
+              "demoCode": "print(\"Line 1\")\nprint(\"Line 2\")",
+              "demoOutput": "Line 1\nLine 2",
+              "trainingQuestion": "In what order does Python run multiple print() lines?",
+              "trainingOptions": [
+                "Top to bottom",
+                "Bottom to top"
+              ],
+              "trainingAnswer": "Top to bottom",
+              "trainingHint": "Execution flows downward line by line."
+            },
+            {
+              "id": "L1-02-s7",
+              "title": "Comma-Separated Values",
+              "kind": "workings",
+              "concept": "Pass multiple items separated by commas inside print(a, b) to print them with a space.",
+              "workings": "Python automatically inserts a space between comma-separated arguments.",
+              "demoCode": "print(\"Level\", 1)",
+              "demoOutput": "Level 1",
+              "trainingQuestion": "How does print(\"Hi\", 3) separate its arguments by default?",
+              "trainingOptions": [
+                "With a single space",
+                "With a comma"
+              ],
+              "trainingAnswer": "With a single space",
+              "trainingHint": "Default sep is a space."
+            },
+            {
+              "id": "L1-02-s8",
+              "title": "Custom Separators (sep=)",
+              "kind": "workings",
+              "concept": "Pass sep=\"-\" inside print() to customize the separator between values.",
+              "workings": "Keyword parameters sit inside the same () after your values.",
+              "demoCode": "print(\"2026\", \"12\", \"02\", sep=\"-\")",
+              "demoOutput": "2026-12-02",
+              "trainingQuestion": "Which argument changes the text placed between multiple items in print()?",
+              "trainingOptions": [
+                "sep",
+                "gap"
+              ],
+              "trainingAnswer": "sep",
+              "trainingHint": "Short for separator."
+            },
+            {
+              "id": "L1-02-s9",
+              "title": "Controlling Newlines (end=)",
+              "kind": "workings",
+              "concept": "Change end=\" \" so the next print() stays on the same line.",
+              "workings": "By default end is \"\\n\" (newline).",
+              "demoCode": "print(\"Hello\", end=\" \")\nprint(\"World\")",
+              "demoOutput": "Hello World",
+              "trainingQuestion": "What is the default value of end in print()?",
+              "trainingOptions": [
+                "\\n (newline)",
+                "a comma"
+              ],
+              "trainingAnswer": "\\n (newline)",
+              "trainingHint": "Each print moves to a new line by default."
+            },
+            {
+              "id": "L1-02-s10",
+              "title": "Single-Line Comments (#)",
+              "kind": "concept",
+              "concept": "Prefix notes with # so Python ignores them during execution.",
+              "workings": "Useful for explaining why a print statement or line exists.",
+              "demoCode": "# Greet the user\nprint(\"Hi!\")",
+              "demoOutput": "Hi!",
+              "trainingQuestion": "Which character starts a single-line comment in Python?",
               "trainingOptions": [
                 "#",
-                "//",
-                "/*"
+                "//"
               ],
               "trainingAnswer": "#",
-              "trainingHint": "Python uses the hash/pound sign #."
-            },
-            {
-              "id": "L1-01-s08",
-              "title": "Printing Multiple Items",
-              "kind": "demo",
-              "levelTag": "Core",
-              "concept": "Pass multiple values separated by commas into print() to display them together.",
-              "workings": "1. Separate items with commas.\n2. Python inserts a space between items automatically.\n3. Works for text and numbers together.",
-              "demoCode": "print(\"Age:\", 20, \"Ready:\", True)",
-              "demoOutput": "Age: 20 Ready: True",
-              "trainingQuestion": "What does print(\"Hi\", 5) add between \"Hi\" and 5?",
-              "trainingOptions": [
-                "A space",
-                "A comma",
-                "Nothing"
-              ],
-              "trainingAnswer": "A space",
-              "trainingHint": "print() joins comma-separated arguments with a single space by default."
-            },
-            {
-              "id": "L1-01-s09",
-              "title": "Custom Separator & End",
-              "kind": "workings",
-              "levelTag": "Pro",
-              "concept": "Use sep= and end= inside print() to customize spacing and line endings.",
-              "workings": "1. sep=\"-\" changes the space between items to -.\n2. end=\" \" prevents moving to a new line.\n3. Great for tables and progress bars.",
-              "demoCode": "print(\"A\", \"B\", \"C\", sep=\"-\")\nprint(\"Loading\", end=\"...\")\nprint(\"Done!\")",
-              "demoOutput": "A-B-C\nLoading...Done!",
-              "trainingQuestion": "What does end=\"\" do in print(\"Hi\", end=\"\")?",
-              "trainingOptions": [
-                "Stays on the same line",
-                "Exits Python",
-                "Deletes the text"
-              ],
-              "trainingAnswer": "Stays on the same line",
-              "trainingHint": "By default end=\"\\n\" adds a newline; changing end replaces it."
-            },
-            {
-              "id": "L1-01-s10",
-              "title": "Reading Error Messages",
-              "kind": "workings",
-              "levelTag": "Core",
-              "concept": "When code breaks, Python prints a Traceback showing the line number and error type.",
-              "workings": "1. Look at the bottom line first (e.g. SyntaxError).\n2. Check the line number printed above it.\n3. Fix missing quotes or brackets.",
-              "demoCode": "print(\"No syntax errors here!\")",
-              "demoOutput": "No syntax errors here!",
-              "trainingQuestion": "Where should you look first in a Python Traceback?",
-              "trainingOptions": [
-                "The bottom line with error name",
-                "Only the top timestamp",
-                "Ignore it"
-              ],
-              "trainingAnswer": "The bottom line with error name",
-              "trainingHint": "Python puts the actual error type and reason at the very bottom."
-            },
-            {
-              "id": "L1-01-s11",
-              "title": "Activity: Spot the Bug",
-              "kind": "activity",
-              "levelTag": "Core",
-              "concept": "Training activity: find and fix a broken print statement.",
-              "workings": "1. Read the broken line: print(\"Hello)\n2. Notice the missing closing quote.\n3. Add \" before ).",
-              "demoCode": "print(\"Bug fixed cleanly!\")",
-              "demoOutput": "Bug fixed cleanly!",
-              "trainingQuestion": "What is wrong with print(\"Hello)?",
-              "trainingOptions": [
-                "Missing closing quote \"",
-                "Wrong parentheses",
-                "Needs semicolon"
-              ],
-              "trainingAnswer": "Missing closing quote \"",
-              "trainingHint": "Every opening quote needs a matching closing quote."
-            },
-            {
-              "id": "L1-01-s12",
-              "title": "Problem Solve: Welcome Banner",
-              "kind": "activity",
-              "levelTag": "Pro",
-              "concept": "Mini problem-solving activity combining print, quotes, and separators.",
-              "workings": "1. Print a divider line.\n2. Print a personalized greeting.\n3. Print a status line.",
-              "demoCode": "print(\"====================\")\nprint(\"Welcome to Easy Python!\")\nprint(\"Status:\", \"Online\", sep=\" -> \")",
-              "demoOutput": "====================\nWelcome to Easy Python!\nStatus: -> Online",
-              "trainingQuestion": "What will print(\"Py\", \"3\", sep=\".\") output?",
-              "trainingOptions": [
-                "Py.3",
-                "Py 3",
-                "Py3"
-              ],
-              "trainingAnswer": "Py.3",
-              "trainingHint": "sep=\".\" puts a dot between each item."
+              "trainingHint": "Hash symbol starts comments."
             }
           ]
         },
         {
-          "id": "L1-02",
+          "id": "L1-03",
           "title": "Variables, Data Types, Input/Output",
           "subtitle": "Storing values, types (int, float, str, bool), input() & f-strings",
           "stageId": "stage-1",
-          "order": 2,
+          "order": 3,
           "minutes": 10,
           "overview": "Programs store and manipulate data. Learn how Python variables name values in memory, explore fundamental data types, receive user input from the keyboard, and format text output.",
           "lesson": [
             {
-              "heading": "Variables as Named Labels",
-              "body": "In Python, a variable is not an empty box; it is a label bound to an object in memory (Hunt's object model). Writing score = 10 creates the integer 10 in memory and points the name 'score' to it. Variable names must start with a letter or underscore and are case-sensitive."
+              "heading": "Creating Variables",
+              "body": "Variables are containers for storing data values. Unlike many languages, Python has no separate command to declare a variable—one is created the moment you assign a value with =, such as x = 5 or name = \"Asha\"."
             },
             {
-              "heading": "Core Built-In Types",
-              "body": "Python has four foundational scalar data types:\n- int: Whole numbers (e.g. 42, -5)\n- float: Decimal numbers (e.g. 3.1415, 0.5)\n- str: Text characters inside quotes (e.g. 'hello', \"Python\")\n- bool: Logical truth values (True or False)"
+              "heading": "Variable Naming Rules",
+              "body": "A variable name must start with a letter or underscore (_), cannot start with a number, and can only contain letters, digits, and underscores. Names are case-sensitive (age, Age, and AGE are three different variables) and usually use snake_case like user_score."
             },
             {
-              "heading": "Dynamic Typing & type()",
-              "body": "Python is dynamically typed. You do not declare variable types explicitly; Python determines the type automatically at runtime based on the value assigned. Use type(x) to inspect any object's type."
+              "heading": "Assigning Multiple Values",
+              "body": "Python lets you assign values to multiple variables in one line: a, b = 10, 20. You can also give one shared value to several names at once (x = y = z = 0) or unpack values directly from a list."
             },
             {
-              "heading": "Reading User Input",
-              "body": "The input(prompt) function pauses program execution, waits for the user to type in the terminal, and always returns the input as a string (str). When you need numbers for math, convert them using int() or float()."
+              "heading": "Built-in Data Types",
+              "body": "Variables can hold different types of data: str (text like \"Python\"), int (whole numbers like 42), float (decimals like 3.14), and bool (True or False). A variable can even change type later when reassigned."
             },
             {
-              "heading": "Modern Output with f-strings",
-              "body": "Formatted string literals (f-strings) let you embed expressions directly inside text by prefixing the string with 'f' and enclosing variable names in curly braces {}. For example: f\"Hello, {user_name}!\"."
+              "heading": "Type Casting & Checking Types",
+              "body": "Use type(value) to inspect any variable's current data type. To convert values explicitly, use casting functions like int(\"7\"), float(\"3.5\"), or str(25) so numbers and text combine without TypeError."
+            },
+            {
+              "heading": "Input & Output (input() and print())",
+              "body": "Use print() with commas or f-strings such as print(f\"Hi, {name}!\") to format output clearly. Use input(\"Prompt: \") to read text from the learner—remember input() always returns a str, so wrap it with int() for arithmetic."
             }
           ],
           "examples": [
@@ -382,19 +602,18 @@
           ],
           "practicals": [
             {
-              "id": "L1-02-q1",
+              "id": "L1-03-q1",
               "type": "multipleChoice",
-              "prompt": "What does a .py file usually contain?",
+              "prompt": "Which built-in Python data type stores whole numbers without decimals?",
               "options": [
-                "Python instructions",
-                "A picture",
-                "A spreadsheet"
+                "int",
+                "str",
+                "bool"
               ],
-              "answer": "Python instructions",
-              "aiExplanation": "Correct! Files ending in .py are Python source files containing plain text code."
+              "answer": "int"
             },
             {
-              "id": "L1-02-q2",
+              "id": "L1-03-q2",
               "type": "shortAnswer",
               "prompt": "In a few words, what should you check after running a program?",
               "answer": "the output",
@@ -404,15 +623,17 @@
               "aiExplanation": "Exactly! Checking program output lets you verify that your code behaved as intended."
             },
             {
-              "id": "L1-02-q3",
+              "id": "L1-03-q3",
               "type": "code",
-              "prompt": "Display Start on one line and Finished on the next.",
+              "prompt": "Create a variable language = \"Python\" and print \"Learning Python\".",
+              "difficulty": 1,
+              "commandPrompt": "language = \"Python\"\n",
               "tests": [
                 {
-                  "stdout": "Start\nFinished\n"
+                  "stdout": "Learning Python\n"
                 }
               ],
-              "aiExplanation": "Well done! You output two sequential lines using print('Start') and print('Finished')."
+              "aiExplanation": "Combine \"Learning \" with your variable using an f-string or +."
             }
           ],
           "project": {
@@ -435,7 +656,7 @@
           },
           "subTopics": [
             {
-              "id": "L1-02-s01",
+              "id": "L1-03-s1",
               "title": "Creating Variables",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -453,7 +674,7 @@
               "trainingHint": "Single = assigns; double == compares."
             },
             {
-              "id": "L1-02-s02",
+              "id": "L1-03-s2",
               "title": "Variable Naming Rules",
               "kind": "workings",
               "levelTag": "Beginner",
@@ -471,7 +692,7 @@
               "trainingHint": "Variable names cannot start with a digit or contain hyphens."
             },
             {
-              "id": "L1-02-s03",
+              "id": "L1-03-s3",
               "title": "Integers (int) & Floats (float)",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -489,7 +710,7 @@
               "trainingHint": "Any number written with a decimal point is a float."
             },
             {
-              "id": "L1-02-s04",
+              "id": "L1-03-s4",
               "title": "Text Strings (str)",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -507,7 +728,7 @@
               "trainingHint": "Anything wrapped in quotes becomes text (str)."
             },
             {
-              "id": "L1-02-s05",
+              "id": "L1-03-s5",
               "title": "Booleans (bool)",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -525,7 +746,7 @@
               "trainingHint": "Python booleans are Title-cased: True and False."
             },
             {
-              "id": "L1-02-s06",
+              "id": "L1-03-s6",
               "title": "Inspecting Types with type()",
               "kind": "demo",
               "levelTag": "Core",
@@ -543,7 +764,7 @@
               "trainingHint": "Wrap the variable inside type(...)."
             },
             {
-              "id": "L1-02-s07",
+              "id": "L1-03-s7",
               "title": "Type Casting (int, float, str)",
               "kind": "workings",
               "levelTag": "Core",
@@ -561,7 +782,7 @@
               "trainingHint": "int(\"7\") converts text \"7\" into the integer 7."
             },
             {
-              "id": "L1-02-s08",
+              "id": "L1-03-s8",
               "title": "Reassigning & Multiple Assignment",
               "kind": "demo",
               "levelTag": "Core",
@@ -579,7 +800,7 @@
               "trainingHint": "The new value replaces the old label binding."
             },
             {
-              "id": "L1-02-s09",
+              "id": "L1-03-s9",
               "title": "Modern Output: f-strings",
               "kind": "demo",
               "levelTag": "Core",
@@ -597,7 +818,7 @@
               "trainingHint": "Write f\"...\" right before the opening quote."
             },
             {
-              "id": "L1-02-s10",
+              "id": "L1-03-s10",
               "title": "User Input with input()",
               "kind": "workings",
               "levelTag": "Core",
@@ -615,7 +836,7 @@
               "trainingHint": "input() always returns text even if the user types digits."
             },
             {
-              "id": "L1-02-s11",
+              "id": "L1-03-s11",
               "title": "Activity: Fix the Type Mismatch",
               "kind": "activity",
               "levelTag": "Core",
@@ -633,7 +854,7 @@
               "trainingHint": "Convert 20 with str(20) or use an f-string."
             },
             {
-              "id": "L1-02-s12",
+              "id": "L1-03-s12",
               "title": "Problem Solve: Receipt Total",
               "kind": "activity",
               "levelTag": "Pro",
@@ -650,32 +871,41 @@
               "trainingAnswer": "7.0",
               "trainingHint": "Multiplying a float and an int produces a float."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
-          "id": "L1-03",
+          "id": "L1-04",
           "title": "Operators and Conditions (if/elif/else)",
           "subtitle": "Arithmetic, comparisons, boolean logic & branching decisions",
           "stageId": "stage-1",
-          "order": 3,
+          "order": 4,
           "minutes": 10,
           "overview": "Computers make decisions based on logical conditions. Master Python's arithmetic operators, comparison checks (==, !=, <, >), logical chaining (and, or, not), and if/elif/else branching.",
           "lesson": [
             {
-              "heading": "Arithmetic Operators",
-              "body": "Python provides full mathematical calculation capability:\n+ (addition), - (subtraction), * (multiplication), / (true division yielding float), // (floor division yielding integer), % (modulus/remainder), and ** (exponentiation)."
+              "heading": "Arithmetic & Assignment Operators",
+              "body": "Python supports standard math operators: + (add), - (subtract), * (multiply), / (float division), // (floor division), % (remainder modulo), and ** (power). Shorthand operators like score += 5 update a variable in place cleanly."
             },
             {
               "heading": "Comparison Operators",
-              "body": "Comparisons evaluate expressions and produce a bool (True or False):\n- ==: equal to\n- !=: not equal to\n- <: less than, >: greater than\n- <=: less than or equal, >=: greater than or equal\nCaution: Do not confuse assignment (=) with equality comparison (==)."
+              "body": "Comparison operators compare two values and produce a Boolean result (True or False): == (equal), != (not equal), > (greater than), < (less than), >= (greater or equal), and <= (less or equal)."
             },
             {
-              "heading": "Combining Decisions with and, or, not",
-              "body": "Chain logic with keywords: 'and' requires both conditions to be True; 'or' requires at least one condition to be True; 'not' inverts the truth value."
+              "heading": "Logical Operators",
+              "body": "Combine conditions with and (both must be True), or (at least one True), and not (reverses True/False). Python also lets you chain comparisons naturally like 80 <= score <= 100."
             },
             {
-              "heading": "Branching with if, elif, and else",
-              "body": "Python uses indentation (typically 4 spaces) to define blocks of code under an if statement. Python tests the if condition; if False, it checks successive elif clauses in order, and falls back to else if none matched."
+              "heading": "Python Conditions & Indentation",
+              "body": "Decision blocks end with a colon : and rely on consistent indentation (4 spaces) instead of curly braces {} to group statements inside an if block. Python raises an IndentationError if the inner lines are not indented."
+            },
+            {
+              "heading": "If, Elif, and Else",
+              "body": "An if statement runs its block when its condition is True. Add elif (\"else if\") to test backup conditions in top-to-bottom order, and finish with else to handle every remaining case."
+            },
+            {
+              "heading": "Ternary Shorthand & Nested If",
+              "body": "Simple two-way choices fit in one readable line: label = \"Pass\" if score >= 50 else \"Retry\". You can also place an if statement inside another if block when a second check depends on the first."
             }
           ],
           "examples": [
@@ -694,14 +924,13 @@
           ],
           "practicals": [
             {
-              "id": "L1-03-q1",
+              "id": "L1-04-q1",
               "type": "yesNo",
-              "prompt": "Does Python use curly braces {} instead of indentation to mark an if code block?",
-              "answer": "no",
-              "aiExplanation": "Correct! Unlike C or Java, Python uses whitespace indentation to define code blocks."
+              "prompt": "Does Python use indentation (spaces) instead of curly braces {} to define an if code block?",
+              "answer": "YES"
             },
             {
-              "id": "L1-03-q2",
+              "id": "L1-04-q2",
               "type": "multipleChoice",
               "prompt": "You need to check if a student score is between 80 and 100 inclusive. Which expression is correct?",
               "options": [
@@ -713,7 +942,7 @@
               "aiExplanation": "Spot on! The 'and' keyword ensures both boundary checks must evaluate to True."
             },
             {
-              "id": "L1-03-q3",
+              "id": "L1-04-q3",
               "type": "code",
               "prompt": "Write code that checks if x = 12 is greater than 10. If so, print \"Greater\".",
               "tests": [
@@ -743,7 +972,7 @@
           },
           "subTopics": [
             {
-              "id": "L1-03-s01",
+              "id": "L1-04-s1",
               "title": "Arithmetic Operators",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -761,7 +990,7 @@
               "trainingHint": "// performs integer (floor) division."
             },
             {
-              "id": "L1-03-s02",
+              "id": "L1-04-s2",
               "title": "Assignment Shortcuts (+=, -=)",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -779,7 +1008,7 @@
               "trainingHint": "+= adds 6 to the current value of x."
             },
             {
-              "id": "L1-03-s03",
+              "id": "L1-04-s3",
               "title": "Comparison Operators (==, !=, <, >)",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -797,7 +1026,7 @@
               "trainingHint": "Double equals == compares; single = assigns."
             },
             {
-              "id": "L1-03-s04",
+              "id": "L1-04-s4",
               "title": "The if Statement",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -815,7 +1044,7 @@
               "trainingHint": "Every if line must end with a colon :."
             },
             {
-              "id": "L1-03-s05",
+              "id": "L1-04-s5",
               "title": "if / else Two-Way Choice",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -833,7 +1062,7 @@
               "trainingHint": "else catches everything not matched by if."
             },
             {
-              "id": "L1-03-s06",
+              "id": "L1-04-s6",
               "title": "Multi-Branch elif Chains",
               "kind": "workings",
               "levelTag": "Core",
@@ -851,7 +1080,7 @@
               "trainingHint": "Python stops checking as soon as one branch is True."
             },
             {
-              "id": "L1-03-s07",
+              "id": "L1-04-s7",
               "title": "Logical Operators (and, or, not)",
               "kind": "workings",
               "levelTag": "Core",
@@ -869,7 +1098,7 @@
               "trainingHint": "True and False is False; False or True is True."
             },
             {
-              "id": "L1-03-s08",
+              "id": "L1-04-s8",
               "title": "Membership (in / not in)",
               "kind": "demo",
               "levelTag": "Core",
@@ -887,7 +1116,7 @@
               "trainingHint": "in checks if the substring exists inside \"cat\"."
             },
             {
-              "id": "L1-03-s09",
+              "id": "L1-04-s9",
               "title": "Nested Conditions",
               "kind": "workings",
               "levelTag": "Core",
@@ -905,7 +1134,7 @@
               "trainingHint": "4 spaces per indentation level: 4 + 4 = 8."
             },
             {
-              "id": "L1-03-s10",
+              "id": "L1-04-s10",
               "title": "One-Line Ternary Expression",
               "kind": "demo",
               "levelTag": "Pro",
@@ -923,7 +1152,7 @@
               "trainingHint": "5 > 2 is True, so it evaluates to the left side."
             },
             {
-              "id": "L1-03-s11",
+              "id": "L1-04-s11",
               "title": "Activity: Odd or Even Detector",
               "kind": "activity",
               "levelTag": "Core",
@@ -941,7 +1170,7 @@
               "trainingHint": "9 divided by 2 leaves remainder 1."
             },
             {
-              "id": "L1-03-s12",
+              "id": "L1-04-s12",
               "title": "Problem Solve: Discount Eligibility",
               "kind": "activity",
               "levelTag": "Pro",
@@ -958,32 +1187,37 @@
               "trainingAnswer": "Yes, because vip is True with or",
               "trainingHint": "With or, only one condition needs to be True."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
-          "id": "L1-04",
+          "id": "L1-05",
           "title": "Loops (for, while)",
           "subtitle": "Iteration, sequences, range(), break & continue",
           "stageId": "stage-1",
-          "order": 4,
+          "order": 5,
           "minutes": 10,
           "overview": "Repetition is the backbone of computing. Learn how for loops iterate over ranges and sequences, how while loops repeat until a condition changes, and how break and continue control loop flow.",
           "lesson": [
             {
-              "heading": "The for Loop and Iteration",
-              "body": "A for loop in Python iterates directly over items in any sequence (list, string, range). Instead of tracking index counters manually, Python extracts each item into your loop variable: for item in collection:."
+              "heading": "While Loops",
+              "body": "A while loop repeats its indented block as long as a condition remains True. Always update the loop variable inside the body so the condition eventually turns False and avoids an infinite loop."
             },
             {
-              "heading": "Generating Numbers with range()",
-              "body": "range(start, stop, step) generates an arithmetic progression of integers. The stop value is exclusive: range(1, 5) produces 1, 2, 3, 4. If start is omitted, it defaults to 0."
+              "heading": "For Loops Over Sequences",
+              "body": "A for loop iterates directly over items of any sequence such as a list, tuple, dictionary, set, or string—for example: for fruit in [\"apple\", \"banana\"]: print(fruit). No manual index counter is needed."
             },
             {
-              "heading": "The while Loop",
-              "body": "A while loop repeats its indented block as long as its condition remains True. You must ensure the loop state updates toward false inside the body, otherwise you create an infinite loop."
+              "heading": "The range() Function",
+              "body": "Use range(stop) to loop 0 up to stop - 1, or range(start, stop, step) for custom intervals. Remember range(1, 5) produces 1, 2, 3, 4 and stops before 5."
             },
             {
-              "heading": "Loop Control: break and continue",
-              "body": "- break: Immediately terminates the loop and moves to the statement following it.\n- continue: Skips the remainder of the current iteration and jumps to the next turn."
+              "heading": "Break, Continue, and Pass",
+              "body": "break immediately exits the enclosing loop early. continue skips the rest of the current iteration and jumps to the next step. pass acts as an empty placeholder when a block needs valid syntax."
+            },
+            {
+              "heading": "Else in Loops & Nested Loops",
+              "body": "An optional else clause after a for or while loop runs once when the loop finishes naturally without hitting break. Nested loops place an inner loop inside an outer loop to walk grids or pairs."
             }
           ],
           "examples": [
@@ -1002,14 +1236,14 @@
           ],
           "practicals": [
             {
-              "id": "L1-04-q1",
+              "id": "L1-05-q1",
               "type": "yesNo",
               "prompt": "Does range(1, 5) include the number 5 in its output?",
               "answer": "no",
               "aiExplanation": "Correct! The stop parameter in range() is always exclusive, so it stops at 4."
             },
             {
-              "id": "L1-04-q2",
+              "id": "L1-05-q2",
               "type": "multipleChoice",
               "prompt": "Which statement immediately halts and exits the enclosing loop?",
               "options": [
@@ -1021,7 +1255,7 @@
               "aiExplanation": "Spot on! 'break' jumps completely out of the nearest enclosing loop."
             },
             {
-              "id": "L1-04-q3",
+              "id": "L1-05-q3",
               "type": "code",
               "prompt": "Use a for loop and range(1, 4) to print each number on its own line.",
               "tests": [
@@ -1054,7 +1288,7 @@
           },
           "subTopics": [
             {
-              "id": "L1-04-s01",
+              "id": "L1-05-s1",
               "title": "Why Use Loops?",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -1072,7 +1306,7 @@
               "trainingHint": "Python keeps looping minimal with for and while."
             },
             {
-              "id": "L1-04-s02",
+              "id": "L1-05-s2",
               "title": "for Loop Over a List",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1090,7 +1324,7 @@
               "trainingHint": "Once per item in the sequence."
             },
             {
-              "id": "L1-04-s03",
+              "id": "L1-05-s3",
               "title": "Counting with range()",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1108,7 +1342,7 @@
               "trainingHint": "range(stop) starts at 0 and stops before stop."
             },
             {
-              "id": "L1-04-s04",
+              "id": "L1-05-s4",
               "title": "range() Step Value",
               "kind": "workings",
               "levelTag": "Core",
@@ -1126,7 +1360,7 @@
               "trainingHint": "Starts at 2, adds 2 each time, stops before 7."
             },
             {
-              "id": "L1-04-s05",
+              "id": "L1-05-s5",
               "title": "Looping Over Characters",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1144,7 +1378,7 @@
               "trainingHint": "Each character triggers one pass of the loop body."
             },
             {
-              "id": "L1-04-s06",
+              "id": "L1-05-s6",
               "title": "while Loop Basics",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -1162,7 +1396,7 @@
               "trainingHint": "Always change the condition variable inside the loop."
             },
             {
-              "id": "L1-04-s07",
+              "id": "L1-05-s7",
               "title": "Stopping Early with break",
               "kind": "demo",
               "levelTag": "Core",
@@ -1180,7 +1414,7 @@
               "trainingHint": "break terminates the nearest enclosing loop."
             },
             {
-              "id": "L1-04-s08",
+              "id": "L1-05-s8",
               "title": "Skipping Turns with continue",
               "kind": "workings",
               "levelTag": "Core",
@@ -1198,7 +1432,7 @@
               "trainingHint": "Only the current iteration skips to the next number."
             },
             {
-              "id": "L1-04-s09",
+              "id": "L1-05-s9",
               "title": "Accumulating Totals",
               "kind": "demo",
               "levelTag": "Core",
@@ -1216,7 +1450,7 @@
               "trainingHint": "Putting total = 0 inside resets it every turn!"
             },
             {
-              "id": "L1-04-s10",
+              "id": "L1-05-s10",
               "title": "Index + Value with enumerate()",
               "kind": "workings",
               "levelTag": "Pro",
@@ -1234,7 +1468,7 @@
               "trainingHint": "By default enumerate starts indexing at 0."
             },
             {
-              "id": "L1-04-s11",
+              "id": "L1-05-s11",
               "title": "Nested Loops",
               "kind": "workings",
               "levelTag": "Pro",
@@ -1252,7 +1486,7 @@
               "trainingHint": "2 * 3 = 6 inner executions."
             },
             {
-              "id": "L1-04-s12",
+              "id": "L1-05-s12",
               "title": "Problem Solve: Countdown Timer",
               "kind": "activity",
               "levelTag": "Core",
@@ -1269,28 +1503,37 @@
               "trainingAnswer": "t -= 1",
               "trainingHint": "Decreasing t eventually makes t > 0 become False."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
-          "id": "L1-05",
+          "id": "L1-06",
           "title": "Strings",
           "subtitle": "Indexing, slicing, immutability, formatting & string methods",
           "stageId": "stage-1",
-          "order": 5,
+          "order": 6,
           "minutes": 9,
           "overview": "Strings are sequences of text characters. Understand zero-based indexing, slicing substrings with stride, string immutability, and essential built-in transformation methods like strip(), split(), and replace().",
           "lesson": [
             {
-              "heading": "Indexing and Slicing",
-              "body": "Strings are zero-indexed: text[0] accesses the first character. Negative indices count backward from the end: text[-1] is the last character. Use slicing text[start:stop:step] to extract substrings. Reversing a string is cleanly expressed as text[::-1]."
+              "heading": "Python Strings & Multiline Text",
+              "body": "Strings are sequences of Unicode characters surrounded by single ('...') or double (\"...\") quotes. Triple quotes ('''...''' or \"\"\"...\"\"\") preserve line breaks for multi-line messages and docstrings."
             },
             {
-              "heading": "Strings are Immutable",
-              "body": "In Python, strings cannot be altered in place. Attempting text[0] = 'H' raises a TypeError. Every string transformation method produces and returns a brand-new string object."
+              "heading": "Strings Are Immutable Arrays",
+              "body": "Every character has a zero-based index (s[0] is the first character, s[-1] is the last). Strings are immutable: assigning s[0] = \"X\" raises a TypeError; build a new string instead."
             },
             {
-              "heading": "Essential String Methods",
-              "body": "- .upper() and .lower(): convert case\n- .strip(): remove leading and trailing whitespace\n- .replace(old, new): replace occurrences\n- .split(delimiter): break text into a list of words\n- delimiter.join(list): join items back into a single string"
+              "heading": "Slicing Strings",
+              "body": "Extract substrings with s[start:end] (start inclusive, end exclusive) or add a step with s[start:end:step]. Omitting start reads from 0 (s[:4]); omitting end reads to the end."
+            },
+            {
+              "heading": "Common String Methods",
+              "body": "Built-in methods return clean new strings: .strip() removes surrounding whitespace, .lower()/.upper() adjust casing, .replace(old, new) swaps text, .split(\",\") breaks text into a list, and \", \".join(items) merges lists."
+            },
+            {
+              "heading": "Formatting Strings (f-strings)",
+              "body": "Prefix a string with f (e.g., f\"{user} scored {points:.1f}\") to embed variables and format numbers directly inside curly braces {} cleanly."
             }
           ],
           "examples": [
@@ -1309,14 +1552,14 @@
           ],
           "practicals": [
             {
-              "id": "L1-05-q1",
+              "id": "L1-06-q1",
               "type": "yesNo",
               "prompt": "Can you change an individual character in a Python string directly using s[0] = 'X'?",
               "answer": "no",
               "aiExplanation": "Correct! Strings in Python are immutable; you must construct a new string."
             },
             {
-              "id": "L1-05-q2",
+              "id": "L1-06-q2",
               "type": "multipleChoice",
               "prompt": "What method removes surrounding spaces from '  clean code  '?",
               "options": [
@@ -1328,7 +1571,7 @@
               "aiExplanation": "That's it! In Python, .strip() strips leading and trailing whitespace."
             },
             {
-              "id": "L1-05-q3",
+              "id": "L1-06-q3",
               "type": "code",
               "prompt": "Extract and print the first 4 characters of word = \"Developer\".",
               "tests": [
@@ -1358,7 +1601,7 @@
           },
           "subTopics": [
             {
-              "id": "L1-05-s01",
+              "id": "L1-06-s1",
               "title": "String Creation & Multiline Text",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -1376,7 +1619,7 @@
               "trainingHint": "Triple quotes preserve line breaks inside the string."
             },
             {
-              "id": "L1-05-s02",
+              "id": "L1-06-s2",
               "title": "String Length with len()",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1394,7 +1637,7 @@
               "trainingHint": "Spaces are characters too: h, i, space = 3."
             },
             {
-              "id": "L1-05-s03",
+              "id": "L1-06-s3",
               "title": "Indexing Characters [0], [-1]",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1412,7 +1655,7 @@
               "trainingHint": "Index 0 is C, index 1 is o."
             },
             {
-              "id": "L1-05-s04",
+              "id": "L1-06-s4",
               "title": "String Slicing [start:end]",
               "kind": "workings",
               "levelTag": "Core",
@@ -1430,7 +1673,7 @@
               "trainingHint": "Indexes 1, 2, 3 are y, t, h (stops before 4)."
             },
             {
-              "id": "L1-05-s05",
+              "id": "L1-06-s5",
               "title": "Reversing a String [::-1]",
               "kind": "demo",
               "levelTag": "Core",
@@ -1448,7 +1691,7 @@
               "trainingHint": "Negative step reads right to left."
             },
             {
-              "id": "L1-05-s06",
+              "id": "L1-06-s6",
               "title": "Immutability of Strings",
               "kind": "workings",
               "levelTag": "Core",
@@ -1466,7 +1709,7 @@
               "trainingHint": "String methods return a new string; assign it back to keep changes."
             },
             {
-              "id": "L1-05-s07",
+              "id": "L1-06-s7",
               "title": "Case Methods (upper, lower, title)",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1484,7 +1727,7 @@
               "trainingHint": ".lower() turns every letter lowercase."
             },
             {
-              "id": "L1-05-s08",
+              "id": "L1-06-s8",
               "title": "Trimming & Replacing (strip, replace)",
               "kind": "demo",
               "levelTag": "Core",
@@ -1502,7 +1745,7 @@
               "trainingHint": ".strip() removes whitespace from both ends."
             },
             {
-              "id": "L1-05-s09",
+              "id": "L1-06-s9",
               "title": "Splitting & Joining (split, join)",
               "kind": "workings",
               "levelTag": "Core",
@@ -1520,7 +1763,7 @@
               "trainingHint": "split() with no argument splits on whitespace."
             },
             {
-              "id": "L1-05-s10",
+              "id": "L1-06-s10",
               "title": "Searching Text (find, startswith, in)",
               "kind": "demo",
               "levelTag": "Core",
@@ -1538,7 +1781,7 @@
               "trainingHint": "There are 3 \"a\" characters in \"banana\"."
             },
             {
-              "id": "L1-05-s11",
+              "id": "L1-06-s11",
               "title": "Activity: Clean Messy Input",
               "kind": "activity",
               "levelTag": "Core",
@@ -1556,7 +1799,7 @@
               "trainingHint": "Chain .strip() and .lower() in Python."
             },
             {
-              "id": "L1-05-s12",
+              "id": "L1-06-s12",
               "title": "Problem Solve: Username Slug Maker",
               "kind": "activity",
               "levelTag": "Pro",
@@ -1573,32 +1816,37 @@
               "trainingAnswer": "sam_lee",
               "trainingHint": "strip() removes edge spaces first, so only inner space becomes _."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
-          "id": "L1-06",
+          "id": "L1-07",
           "title": "Lists, Tuples, Sets, Dictionaries",
           "subtitle": "Data collections: mutable lists, immutable tuples, unique sets & key-value dicts",
           "stageId": "stage-1",
-          "order": 6,
+          "order": 7,
           "minutes": 11,
           "overview": "Organize data using Python's four major built-in collections. Discover when to use mutable lists, fixed tuples, deduplicated sets, and high-performance key-value dictionaries.",
           "lesson": [
             {
-              "heading": "Lists: Ordered and Mutable",
-              "body": "Lists are enclosed in square brackets: [1, 2, 3]. They are ordered, allow duplicates, and are mutable. You can add elements with .append(), remove elements with .pop() or .remove(), and modify elements in place: fruits[0] = 'mango'."
+              "heading": "Brackets Summary: [], (), and {}",
+              "body": "Python uses distinct brackets for its 4 collection types: square brackets [] for Lists, round parentheses () for Tuples, and curly braces {} for Sets (single items) or Dictionaries (key: value pairs). Choosing the right brackets sets the collection's rules."
             },
             {
-              "heading": "Tuples: Ordered and Immutable",
-              "body": "Tuples use parentheses: (10, 20). Like lists, they preserve order and allow duplicates, but once created, their elements cannot be changed or reassigned. Use tuples for fixed data records."
+              "heading": "Python Lists (Ordered & Changeable)",
+              "body": "Lists store ordered, mutable items in square brackets: fruits = [\"apple\", \"banana\", \"cherry\"]. Duplicates are allowed, and methods like .append(), .insert(), .remove(), and .sort() modify the list in place."
             },
             {
-              "heading": "Sets: Unordered and Unique",
-              "body": "Sets are created with curly braces: {'apple', 'banana'}. Sets automatically eliminate duplicate entries and provide fast membership testing (item in my_set) and set math (union, intersection)."
+              "heading": "Python Tuples (Ordered & Unchangeable)",
+              "body": "Tuples look like lists wrapped in parentheses: coords = (10, 20). They keep item order and allow indexing, but are immutable—once created, items cannot be added, removed, or reassigned."
             },
             {
-              "heading": "Dictionaries: Key-Value Pairs",
-              "body": "Dictionaries associate unique keys with values: student = {'name': 'Asha', 'grade': 'A'}. You look up values by key: student['name'] or safely with student.get('name'). Dictionaries are optimized for instant lookups."
+              "heading": "Python Sets (Unique & Unindexed)",
+              "body": "Sets use curly braces (tags = {\"py\", \"ai\"}) or set() to store unique items automatically—duplicates are dropped. Sets support fast membership tests (x in tags) and math operations like union | and intersection &."
+            },
+            {
+              "heading": "Python Dictionaries (Key-Value Pairs)",
+              "body": "Dictionaries map unique keys to values: person = {\"role\": \"Developer\", \"level\": 3}. Access values with person[\"role\"] or safely with person.get(\"role\", \"Guest\"), and loop through pairs with .items()."
             }
           ],
           "examples": [
@@ -1617,7 +1865,7 @@
           ],
           "practicals": [
             {
-              "id": "L1-06-q1",
+              "id": "L1-07-q1",
               "type": "multipleChoice",
               "prompt": "Scenario: Turn these three fruits: apple, banana, cherry into a Python list.",
               "options": [
@@ -1629,14 +1877,14 @@
               "aiExplanation": "Correct! Square brackets [] define a mutable list in Python."
             },
             {
-              "id": "L1-06-q2",
+              "id": "L1-07-q2",
               "type": "yesNo",
               "prompt": "Can a Python set contain duplicate values?",
               "answer": "no",
               "aiExplanation": "Spot on! Sets automatically enforce uniqueness and discard duplicates."
             },
             {
-              "id": "L1-06-q3",
+              "id": "L1-07-q3",
               "type": "code",
               "prompt": "Create a dictionary person with key \"role\" set to \"Developer\", then print person[\"role\"].",
               "tests": [
@@ -1666,7 +1914,7 @@
           },
           "subTopics": [
             {
-              "id": "L1-06-s01",
+              "id": "L1-07-s1",
               "title": "Lists: Ordered & Mutable",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -1684,7 +1932,7 @@
               "trainingHint": "Square brackets define lists."
             },
             {
-              "id": "L1-06-s02",
+              "id": "L1-07-s2",
               "title": "List Indexing & Slicing",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1702,7 +1950,7 @@
               "trainingHint": "Negative index -1 grabs the final element."
             },
             {
-              "id": "L1-06-s03",
+              "id": "L1-07-s3",
               "title": "Adding & Removing List Items",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -1720,7 +1968,7 @@
               "trainingHint": "Python lists use .append()."
             },
             {
-              "id": "L1-06-s04",
+              "id": "L1-07-s4",
               "title": "Sorting & Measuring Lists",
               "kind": "workings",
               "levelTag": "Core",
@@ -1738,7 +1986,7 @@
               "trainingHint": "sorted() preserves the original list; .sort() mutates it."
             },
             {
-              "id": "L1-06-s05",
+              "id": "L1-07-s5",
               "title": "Tuples: Fixed Collections ()",
               "kind": "concept",
               "levelTag": "Core",
@@ -1756,7 +2004,7 @@
               "trainingHint": "Once created, a tuple's values cannot be altered."
             },
             {
-              "id": "L1-06-s06",
+              "id": "L1-07-s6",
               "title": "Sets: Unique Items Only {}",
               "kind": "demo",
               "levelTag": "Core",
@@ -1774,7 +2022,7 @@
               "trainingHint": "Sets discard duplicate values automatically."
             },
             {
-              "id": "L1-06-s07",
+              "id": "L1-07-s7",
               "title": "Set Operations (Union & Intersection)",
               "kind": "workings",
               "levelTag": "Pro",
@@ -1792,7 +2040,7 @@
               "trainingHint": "& computes the intersection (common items)."
             },
             {
-              "id": "L1-06-s08",
+              "id": "L1-07-s8",
               "title": "Dictionaries: Key-Value Pairs",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -1810,7 +2058,7 @@
               "trainingHint": "Each item maps a unique key to a value."
             },
             {
-              "id": "L1-06-s09",
+              "id": "L1-07-s9",
               "title": "Safe Dict Lookup (.get) & Updates",
               "kind": "demo",
               "levelTag": "Core",
@@ -1828,7 +2076,7 @@
               "trainingHint": ".get() returns the fallback value when key is missing."
             },
             {
-              "id": "L1-06-s10",
+              "id": "L1-07-s10",
               "title": "Looping Over Dictionaries",
               "kind": "workings",
               "levelTag": "Core",
@@ -1846,7 +2094,7 @@
               "trainingHint": "for k, v in d.items(): unpacks both key and value."
             },
             {
-              "id": "L1-06-s11",
+              "id": "L1-07-s11",
               "title": "Activity: Remove Duplicates Quickly",
               "kind": "activity",
               "levelTag": "Core",
@@ -1864,7 +2112,7 @@
               "trainingHint": "Converting to a set strips duplicates immediately."
             },
             {
-              "id": "L1-06-s12",
+              "id": "L1-07-s12",
               "title": "Problem Solve: Word Frequency Counter",
               "kind": "activity",
               "levelTag": "Pro",
@@ -1881,36 +2129,37 @@
               "trainingAnswer": "Returns 0 if missing, then adds 1",
               "trainingHint": "0 + 1 initializes first-seen words to 1."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
-          "id": "L1-07",
+          "id": "L1-08",
           "title": "Functions",
           "subtitle": "Modular code, def, parameters, return values & scope",
           "stageId": "stage-1",
-          "order": 7,
+          "order": 8,
           "minutes": 10,
           "overview": "Functions allow you to package logic into reusable, modular blocks. Learn how to define functions with def, pass positional and keyword arguments, return calculation results, and understand variable scope.",
           "lesson": [
             {
-              "heading": "Why Functions Matter",
-              "body": "Instead of duplicating code, functions encapsulate a task under a descriptive name. Functions make programs maintainable, testable, and easier to understand."
+              "heading": "Creating & Calling Functions",
+              "body": "A function is a reusable block of code defined with the def keyword, a name, parentheses (), and a colon :. Nothing inside runs until you call the function by writing its name followed by ()."
             },
             {
-              "heading": "Defining Functions with def",
-              "body": "Define a function using the 'def' keyword followed by the function name, parentheses for parameters, and a colon: def compute_total(price, tax):. The indented block contains the function body."
+              "heading": "Arguments & Parameters",
+              "body": "Parameters receive input values passed during a call. Python supports positional arguments, keyword arguments (greet(name=\"Asha\")), and default values (def greet(name=\"Guest\"):) when a caller omits an argument."
             },
             {
-              "heading": "Parameters, Arguments & Default Values",
-              "body": "Parameters are variable names in the function definition; arguments are the actual values supplied when calling it. You can supply default parameter values: def greet(name, greeting='Hello'):."
+              "heading": "Arbitrary *args and **kwargs",
+              "body": "Add *args to accept any number of positional values as a tuple, and **kwargs to collect extra keyword pairs into a dictionary when writing flexible helper utilities."
             },
             {
-              "heading": "Returning Values vs Printing",
-              "body": "The return keyword passes a result back to the caller so it can be stored in a variable or used in further calculations. If a function reaches the end without a return statement, it implicitly returns None."
+              "heading": "Return Values vs None",
+              "body": "Use return result to send a computed value back to the caller and exit the function. If a function reaches its end without an explicit return statement, Python automatically returns None."
             },
             {
               "heading": "Variable Scope (Local vs Global)",
-              "body": "Variables created inside a function are local to that function and cease to exist once the function finishes executing. Global variables defined outside can be read from inside functions."
+              "body": "Variables assigned inside a function belong to local scope and disappear once the function returns. Prefer passing parameters and returning results over mutating global variables."
             }
           ],
           "examples": [
@@ -1929,14 +2178,14 @@
           ],
           "practicals": [
             {
-              "id": "L1-07-q1",
+              "id": "L1-08-q1",
               "type": "yesNo",
               "prompt": "Does a Python function without an explicit return statement return None?",
               "answer": "yes",
               "aiExplanation": "Correct! If no return statement is executed, Python functions implicitly return None."
             },
             {
-              "id": "L1-07-q2",
+              "id": "L1-08-q2",
               "type": "multipleChoice",
               "prompt": "Which keyword is used to declare a function in Python?",
               "options": [
@@ -1948,7 +2197,7 @@
               "aiExplanation": "Spot on! 'def' stands for define and introduces a function in Python."
             },
             {
-              "id": "L1-07-q3",
+              "id": "L1-08-q3",
               "type": "code",
               "prompt": "Define a function square(n) that returns n * n. Call square(4) and print the result.",
               "tests": [
@@ -1978,7 +2227,7 @@
           },
           "subTopics": [
             {
-              "id": "L1-07-s01",
+              "id": "L1-08-s1",
               "title": "What is a Function?",
               "kind": "concept",
               "levelTag": "Beginner",
@@ -1996,7 +2245,7 @@
               "trainingHint": "Python uses short def to define functions."
             },
             {
-              "id": "L1-07-s02",
+              "id": "L1-08-s2",
               "title": "Parameters & Arguments",
               "kind": "demo",
               "levelTag": "Beginner",
@@ -2014,7 +2263,7 @@
               "trainingHint": "Variables listed in the function header are parameters."
             },
             {
-              "id": "L1-07-s03",
+              "id": "L1-08-s3",
               "title": "return vs print",
               "kind": "workings",
               "levelTag": "Beginner",
@@ -2032,7 +2281,7 @@
               "trainingHint": "Python implicitly returns None when no return executes."
             },
             {
-              "id": "L1-07-s04",
+              "id": "L1-08-s4",
               "title": "Default Parameter Values",
               "kind": "demo",
               "levelTag": "Core",
@@ -2050,7 +2299,7 @@
               "trainingHint": "exp defaults to 2, so 5 ** 2 = 25."
             },
             {
-              "id": "L1-07-s05",
+              "id": "L1-08-s5",
               "title": "Keyword Arguments",
               "kind": "demo",
               "levelTag": "Core",
@@ -2068,7 +2317,7 @@
               "trainingHint": "Naming them explicitly maps each value to the matching parameter."
             },
             {
-              "id": "L1-07-s06",
+              "id": "L1-08-s6",
               "title": "Returning Multiple Values",
               "kind": "workings",
               "levelTag": "Core",
@@ -2086,7 +2335,7 @@
               "trainingHint": "Comma-separated return values form a tuple."
             },
             {
-              "id": "L1-07-s07",
+              "id": "L1-08-s7",
               "title": "Local vs Global Scope",
               "kind": "workings",
               "levelTag": "Core",
@@ -2104,7 +2353,7 @@
               "trainingHint": "Local scope belongs strictly to that function call."
             },
             {
-              "id": "L1-07-s08",
+              "id": "L1-08-s8",
               "title": "Flexible *args & **kwargs",
               "kind": "demo",
               "levelTag": "Pro",
@@ -2122,7 +2371,7 @@
               "trainingHint": "*args packs positional arguments into a tuple."
             },
             {
-              "id": "L1-07-s09",
+              "id": "L1-08-s9",
               "title": "Writing Clean Docstrings",
               "kind": "workings",
               "levelTag": "Core",
@@ -2140,7 +2389,7 @@
               "trainingHint": "A string literal right below def becomes __doc__."
             },
             {
-              "id": "L1-07-s10",
+              "id": "L1-08-s10",
               "title": "Mutable Default Gotcha",
               "kind": "workings",
               "levelTag": "Pro",
@@ -2158,7 +2407,7 @@
               "trainingHint": "Using None ensures a fresh list is created per call."
             },
             {
-              "id": "L1-07-s11",
+              "id": "L1-08-s11",
               "title": "Activity: Build a Temperature Converter",
               "kind": "activity",
               "levelTag": "Core",
@@ -2176,7 +2425,7 @@
               "trainingHint": "(0 * 9/5) + 32 = 32.0."
             },
             {
-              "id": "L1-07-s12",
+              "id": "L1-08-s12",
               "title": "Problem Solve: Tip & Split Helper",
               "kind": "activity",
               "levelTag": "Pro",
@@ -2193,7 +2442,8 @@
               "trainingAnswer": "110.0",
               "trainingHint": "100 + 10% tip = 110.0 total, split 4 ways = 27.5."
             }
-          ]
+          ],
+          "hasQna": true
         }
       ]
     },
@@ -2224,21 +2474,25 @@
           "title": "File Handling and Exceptions",
           "subtitle": "open(), with context manager, try/except/finally & custom errors",
           "stageId": "stage-2",
-          "order": 8,
+          "order": 9,
           "minutes": 11,
           "overview": "Interact with the file system safely. Learn how to open, read, write, and append files using the with context manager, and handle runtime errors gracefully with try/except blocks.",
           "lesson": [
             {
-              "heading": "The with Statement & Safe File Access",
-              "body": "Always use the with context manager when opening files: with open('data.txt', 'r') as file:. Python guarantees the file descriptor is closed automatically, even if an exception occurs."
+              "heading": "Opening Files & Modes",
+              "body": "Use open(path, mode) to work with files: \"r\" reads an existing file, \"w\" creates or overwrites from the start, \"a\" appends to the end, and \"x\" creates only if missing."
             },
             {
-              "heading": "Reading and Writing Modes",
-              "body": "- 'r': read mode (default; raises FileNotFoundError if missing)\n- 'w': write mode (truncates existing file or creates new)\n- 'a': append mode (appends to end of file)\n- 'r+': read and write"
+              "heading": "Safe Reading & Writing with with",
+              "body": "Always open files inside a with open(\"notes.txt\", \"r\", encoding=\"utf-8\") as f: block. Python closes the file automatically when the block ends, even if an error occurs mid-way."
             },
             {
-              "heading": "Handling Errors with try/except/finally",
-              "body": "Wrap risky operations in a try block. Catch specific exceptions: except FileNotFoundError: or except ValueError: rather than catching bare Exception. The optional finally block always runs."
+              "heading": "Try / Except Error Handling",
+              "body": "Wrap risky operations (user conversions, division, file access) in try/except blocks so crashes become helpful messages—for example catching ValueError or ZeroDivisionError specifically rather than hiding every bug."
+            },
+            {
+              "heading": "Else, Finally, and Raise",
+              "body": "An optional else block runs only if try succeeded without an error. The finally block always executes afterward for cleanup. Use raise ValueError(\"...\") when validating invalid inputs yourself."
             }
           ],
           "examples": [
@@ -2515,28 +2769,37 @@
               "trainingAnswer": "ZeroDivisionError & ValueError",
               "trainingHint": "Those handle division by 0 and invalid numeric text."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
           "id": "L2-02",
           "title": "Modules, Packages, Pip, Virtual Environments",
           "subtitle": "import, __name__, standard library, pip & venv isolation",
           "stageId": "stage-2",
-          "order": 9,
+          "order": 10,
           "minutes": 10,
           "overview": "Structure larger Python projects. Master import statements, explore Python's rich standard library, inspect __name__ == '__main__', and isolate third-party packages with venv and pip.",
           "lesson": [
             {
-              "heading": "Modules and the import Statement",
-              "body": "Every Python source file is a module. Use import math or from datetime import datetime to incorporate existing code. Python avoids re-importing already loaded modules."
+              "heading": "Importing Python Modules",
+              "body": "A module is any .py file containing reusable functions, classes, and constants. Load built-in or project modules using import math or import specific tools cleanly with from math import ceil, sqrt."
             },
             {
-              "heading": "The __name__ == '__main__' Pattern",
-              "body": "When a Python file is run directly, its special __name__ variable is set to '__main__'. When imported by another file, __name__ matches the module name. This lets you write code that only executes when run as a standalone script."
+              "heading": "Using Aliases & dir()",
+              "body": "Give long module names short aliases such as import datetime as dt. You can inspect available names inside any imported module with dir(module) or check its documentation via help()."
             },
             {
-              "heading": "Pip and Virtual Environments (venv)",
-              "body": "Pip is Python's official package manager. Virtual environments (python -m venv .venv) isolate project dependencies so different apps on the same machine never conflict."
+              "heading": "Packages & __name__ == \"__main__\"",
+              "body": "Folders containing related modules form packages. Adding if __name__ == \"__main__\": prevents demo/test code from executing automatically when another file imports your module."
+            },
+            {
+              "heading": "Installing Libraries with pip",
+              "body": "pip is Python's standard package manager for installing third-party packages from PyPI, checking installed versions with pip list, and saving project dependencies via pip freeze > requirements.txt."
+            },
+            {
+              "heading": "Virtual Environments (venv)",
+              "body": "Create an isolated project workspace with python -m venv env and activate it before installing packages so different projects never fight over conflicting library versions."
             }
           ],
           "examples": [
@@ -2813,28 +3076,37 @@
               "trainingAnswer": "Avoids picking the same person twice",
               "trainingHint": "sample draws without replacement."
             }
-          ]
+          ],
+          "hasQna": false
         },
         {
           "id": "L2-03",
           "title": "Object-Oriented Programming (Classes, Inheritance)",
           "subtitle": "Classes, objects, __init__, self, methods & inheritance",
           "stageId": "stage-2",
-          "order": 10,
+          "order": 11,
           "minutes": 12,
           "overview": "Model real-world entities with classes. Master the constructor __init__, understand the explicit self parameter, build instance methods, and create hierarchical class structures using inheritance.",
           "lesson": [
             {
-              "heading": "Classes and Objects",
-              "body": "A class is a blueprint for creating objects. An object is an instance of a class that bundles state (attributes) and behavior (methods) together."
+              "heading": "Classes & Objects",
+              "body": "A class is a blueprint defined with class Car:, and an object is a concrete instance built from it (my_car = Car(\"Sedan\")). Grouping data and behavior makes large programs structured and reusable."
             },
             {
-              "heading": "The __init__ Constructor and self",
-              "body": "When a new instance is created, Python automatically invokes the __init__ initializer method. The first parameter, self, explicitly refers to the specific instance being created or operated on."
+              "heading": "The __init__() Constructor & self",
+              "body": "__init__(self, ...) runs automatically whenever a new object is created to attach initial attributes. By convention, self is the first parameter of instance methods and points to the current object."
             },
             {
-              "heading": "Inheritance and super()",
-              "body": "Inheritance allows a subclass to inherit attributes and methods from a parent class: class Dog(Animal):. Use super().__init__() to call the parent class initializer."
+              "heading": "Instance Methods & __str__()",
+              "body": "Methods are functions defined inside a class that operate on self. Adding __str__(self) controls what print(obj) displays, turning technical memory addresses into friendly summaries."
+            },
+            {
+              "heading": "Inheritance & super()",
+              "body": "A child class (class ElectricCar(Car):) inherits attributes and methods from its parent class, can override behavior, and uses super().__init__(...) to reuse parent initialization cleanly."
+            },
+            {
+              "heading": "Polymorphism & Encapsulation",
+              "body": "Different classes can expose the same method name (like speak() or draw()) while behaving differently. Prefix internal helper attributes with a single underscore _ to signal implementation details."
             }
           ],
           "examples": [
@@ -3111,28 +3383,33 @@
               "trainingAnswer": "Prevent duplicate enrollments",
               "trainingHint": "Guards against adding the same student twice."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
           "id": "L2-04",
           "title": "Comprehensions, Lambda, Iterators, Generators",
           "subtitle": "List/dict comprehensions, anonymous functions & lazy evaluation with yield",
           "stageId": "stage-2",
-          "order": 11,
+          "order": 12,
           "minutes": 11,
           "overview": "Write elegant, idiomatic Python. Master concise list and dict comprehensions, lightweight lambda expressions, the iterator protocol (iter/next), and memory-efficient generators using yield.",
           "lesson": [
             {
-              "heading": "List and Dict Comprehensions",
-              "body": "Comprehensions provide a concise way to create new collections from existing iterables: [x * 2 for x in numbers if x > 0]. They are faster and more readable than manual loops."
+              "heading": "List, Set & Dict Comprehensions",
+              "body": "Comprehensions build collections concisely in one readable expression: [n * n for n in range(1, 5) if n % 2 == 0]. You can create sets ({...}) and dictionaries ({k: v ...}) the same way."
             },
             {
-              "heading": "Lambda Functions",
-              "body": "A lambda function is an anonymous inline function defined with lambda args: expression. Use them for short callbacks, like sorting: sorted(items, key=lambda x: x['price'])."
+              "heading": "Lambda Anonymous Functions",
+              "body": "A lambda creates a small single-expression function without def: square = lambda x: x * x. They are especially handy as short sort keys like sorted(users, key=lambda u: u[\"score\"])."
             },
             {
-              "heading": "Generators and yield",
-              "body": "Generators produce items on demand (lazy evaluation) rather than storing all elements in memory. A function that contains the 'yield' keyword becomes a generator factory."
+              "heading": "Iterators (__iter__ and __next__)",
+              "body": "An iterator pulls elements one step at a time with next(it) until raising StopIteration. Every for loop calls iter() behind the scenes so sequences and streams share one protocol."
+            },
+            {
+              "heading": "Generators & yield",
+              "body": "Functions using yield pause and emit one value per request instead of storing all results in RAM at once. Generator expressions like (x * 2 for x in nums) scale effortlessly to huge streams."
             }
           ],
           "examples": [
@@ -3410,32 +3687,33 @@
               "trainingAnswer": "Generates one number at a time without huge RAM",
               "trainingHint": "Generators compute values lazily on demand."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
           "id": "L2-05",
           "title": "JSON, CSV, Dates, Regex",
           "subtitle": "json.loads/dumps, csv.reader/writer, datetime arithmetic & re regex",
           "stageId": "stage-2",
-          "order": 12,
+          "order": 13,
           "minutes": 11,
           "overview": "Process standard data interchange formats. Parse and serialize JSON payloads, read and write tabular CSV files, calculate date differences with datetime, and validate text patterns with regex (re).",
           "lesson": [
             {
-              "heading": "Working with JSON",
-              "body": "Python's json module serializes dictionaries to JSON text with json.dumps() and parses JSON text into Python dictionaries with json.loads(). For files, use json.dump() and json.load()."
+              "heading": "Working with JSON (json module)",
+              "body": "JSON is the universal text format for APIs and configs. Use json.loads(text) to parse JSON into Python dicts/lists, and json.dumps(data, indent=2) to serialize Python objects back to JSON strings."
             },
             {
-              "heading": "Tabular CSV Data",
-              "body": "The csv module provides csv.reader and csv.DictReader to process comma-separated values row by row, automatically handling quoted fields."
+              "heading": "Reading & Writing CSV Files",
+              "body": "Python's built-in csv module parses spreadsheets safely—prefer csv.DictReader and csv.DictWriter with newline=\"\" so commas inside quotes never break columns."
             },
             {
-              "heading": "Datetime & Timestamps",
-              "body": "From the datetime module, datetime.now() gives the current timestamp, and timedelta represents a duration. Formatting is done via .strftime(\"%Y-%m-%d\")."
+              "heading": "Dates & Times (datetime)",
+              "body": "Import datetime to read the current timestamp (datetime.now()), parse ISO dates, format output cleanly with .strftime(\"%Y-%m-%d\"), and compute future/past dates with timedelta."
             },
             {
-              "heading": "Pattern Matching with Regex (re)",
-              "body": "The re module enables regular expression searches and validations: re.search(r'\\d+', text) finds numbers, and re.findall() collects all matches."
+              "heading": "Regular Expressions (re)",
+              "body": "The built-in re module searches, matches, and replaces text patterns using regex rules—like re.findall(r\"\\d+\", text) to extract numbers or re.sub() to sanitize strings."
             }
           ],
           "examples": [
@@ -3712,7 +3990,8 @@
               "trainingAnswer": "data[\"scores\"]",
               "trainingHint": "json.loads returns a standard Python dict."
             }
-          ]
+          ],
+          "hasQna": true
         }
       ]
     },
@@ -3743,21 +4022,25 @@
           "title": "Decorators, Context Managers, Type Hints",
           "subtitle": "@wraps, functools, contextlib & modern static type annotations",
           "stageId": "stage-3",
-          "order": 13,
+          "order": 14,
           "minutes": 12,
           "overview": "Write expressive meta-programming code. Understand how function decorators wrap behavior with @syntax, create custom context managers with __enter__/__exit__, and leverage type hints for static analysis.",
           "lesson": [
             {
-              "heading": "Function Decorators and @ Syntax",
-              "body": "A decorator is a callable that takes a function as an argument and returns an augmented wrapper function. Decorators cleanly add cross-cutting concerns like logging, timing, and authentication."
+              "heading": "Type Hints & Annotations",
+              "body": "Annotate parameters and return values such as def greet(name: str) -> str: for clearer code and instant IDE checks. Python leaves annotations non-blocking at runtime unless checked by tools like mypy."
             },
             {
-              "heading": "Custom Context Managers",
-              "body": "Classes that implement __enter__() and __exit__() can be used with the 'with' statement. Alternatively, contextlib.contextmanager provides a generator-based shortcut."
+              "heading": "Decorators with @syntax",
+              "body": "A decorator wraps another function to add timing, logging, or caching without editing its core logic. Apply one by placing @decorator_name directly above a def statement and preserve metadata with @functools.wraps."
             },
             {
-              "heading": "Type Hints and Static Typing",
-              "body": "Python 3 supports type hints: def query(name: str, limit: int = 10) -> list[str]:. Type hints document code intent and allow static type checkers like mypy to catch bugs before execution."
+              "heading": "Custom Context Managers (with)",
+              "body": "Any class implementing __enter__ and __exit__—or a generator decorated with @contextlib.contextmanager—works with the with statement to guarantee resources open and clean up reliably."
+            },
+            {
+              "heading": "Dataclasses for Clean Models",
+              "body": "Decorating a class with @dataclass auto-generates __init__, __repr__, and equality comparisons from typed fields, cutting repetitive boilerplate."
             }
           ],
           "examples": [
@@ -4036,28 +4319,33 @@
               "trainingAnswer": "The finally block after yield",
               "trainingHint": "Restoring inside finally works even if the body throws."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
           "id": "L3-02",
           "title": "Testing (pytest), Debugging, Logging",
           "subtitle": "Unit assertions, pytest fixtures, pdb breakpoints & logging hierarchy",
           "stageId": "stage-3",
-          "order": 14,
+          "order": 15,
           "minutes": 11,
           "overview": "Build resilient, production-ready code. Write unit tests with assertions and pytest fixtures, troubleshoot issues using the interactive pdb debugger, and replace print statements with Python's logging module.",
           "lesson": [
             {
-              "heading": "Unit Testing with Assertions & pytest",
-              "body": "Automated tests verify that your functions behave according to contract. In pytest, simply write functions starting with test_ and use standard assert statements: assert calculate_tax(100) == 10."
+              "heading": "Assertions & Writing Tests (pytest)",
+              "body": "assert checks whether a condition holds true and raises AssertionError if it fails. With pytest, group test_ functions and verify normal cases plus edge inputs automatically."
             },
             {
-              "heading": "Interactive Debugging with breakpoint()",
-              "body": "Python 3.7+ includes built-in breakpoint(), which drops execution straight into the pdb debugger. Inspect local variables, step through lines, and evaluate expressions live."
+              "heading": "Fixtures & Mocking Dependencies",
+              "body": "Keep tests isolated and fast: supply reusable test inputs via fixtures and replace slow network or database calls with lightweight mocks or fakes."
             },
             {
-              "heading": "Structured Logging",
-              "body": "The logging module provides standardized logging levels: DEBUG, INFO, WARNING, ERROR, CRITICAL. Logging includes timestamps, module origin, and can output to both console and files simultaneously."
+              "heading": "Structured Logging Levels",
+              "body": "Replace scattered print() statements in real apps with Python's logging module using levels DEBUG, INFO, WARNING, ERROR, and CRITICAL so diagnostics stay filterable."
+            },
+            {
+              "heading": "Systematic Debugging",
+              "body": "Read Python tracebacks from bottom to top: inspect the exception type, offending line number, and variable state with breakpoint() or step debugging rather than guessing."
             }
           ],
           "examples": [
@@ -4334,28 +4622,33 @@
               "trainingAnswer": "The number 5 itself",
               "trainingHint": "range(1, 5) stops before 5; add + 1 to include n."
             }
-          ]
+          ],
+          "hasQna": false
         },
         {
           "id": "L3-03",
           "title": "Clean Code (PEP 8), Git Basics",
           "subtitle": "Formatting conventions, linters (flake8/black), commits & branching",
           "stageId": "stage-3",
-          "order": 15,
+          "order": 16,
           "minutes": 10,
           "overview": "Professional code is written for humans to read. Follow PEP 8 style standards, use linters, and master essential Git version control commands (status, branch, commit, merge) for team collaboration.",
           "lesson": [
             {
-              "heading": "PEP 8 Style Guide Principles",
-              "body": "PEP 8 is the official Python style guide. Key conventions include:\n- 4 spaces per indentation level (never tabs)\n- snake_case for functions and variables\n- PascalCase for class names\n- UPPER_CASE for constants\n- Imports grouped at the top of the file"
+              "heading": "PEP 8 Naming & Formatting",
+              "body": "PEP 8 is Python's official style guide: indent with 4 spaces, name variables and functions in snake_case, classes in PascalCase, and constants in UPPER_SNAKE_CASE."
             },
             {
-              "heading": "Linters and Formatters",
-              "body": "Modern teams use tools like Black (uncompromising code formatter) and Flake8/Ruff (linter) to enforce consistent formatting across repositories automatically."
+              "heading": "Readable Docstrings & Clean Functions",
+              "body": "Write concise \"\"\"Docstrings\"\"\" explaining what public functions and modules expect and return. Prefer small single-purpose functions and early returns over deep nesting."
             },
             {
-              "heading": "Essential Git Workflow",
-              "body": "Git tracks historical changes:\n- git status: inspect modified files\n- git add & git commit -m: record a milestone\n- git branch & git checkout -b: create isolated feature branches\n- git merge / pull request: integrate changes"
+              "heading": "Linting & Formatting Tools",
+              "body": "Tools like Ruff and Black check unused imports, spacing, and subtle bugs automatically so codebases stay uniform across teams."
+            },
+            {
+              "heading": "Git Workflow Basics",
+              "body": "Track changes safely with git status, git add, and descriptive git commit messages, and develop new features on short branches before merging."
             }
           ],
           "examples": [
@@ -4632,28 +4925,33 @@
               "trainingAnswer": "\"Inactive\"",
               "trainingHint": "First guard clause catches inactive users immediately."
             }
-          ]
+          ],
+          "hasQna": false
         },
         {
           "id": "L3-04",
           "title": "Databases (SQLite/SQL), APIs, Web Scraping",
           "subtitle": "sqlite3 CRUD queries, requests REST endpoints & BeautifulSoup parsing",
           "stageId": "stage-3",
-          "order": 16,
+          "order": 17,
           "minutes": 13,
           "overview": "Connect Python to the outside data universe. Store structured records in SQLite relational databases, consume REST APIs over HTTP, and extract content from web pages using BeautifulSoup.",
           "lesson": [
             {
-              "heading": "Embedded Relational Databases with sqlite3",
-              "body": "Python includes sqlite3 built-in. Connect with sqlite3.connect('app.db'), create a cursor, and execute parameterized SQL queries to avoid SQL injection: cursor.execute('INSERT INTO users VALUES (?, ?)', (name, email))."
+              "heading": "SQLite Databases & Cursors",
+              "body": "Python includes sqlite3 in its standard library: connect to a file or \":memory:\", open a cursor, create tables, and commit inserts cleanly inside a with connection block."
             },
             {
-              "heading": "Consuming REST APIs",
-              "body": "The requests library (or urllib) performs HTTP GET, POST, PUT, and DELETE operations. Check response.status_code and parse JSON payloads with response.json()."
+              "heading": "Parameterized Queries (No SQL Injection)",
+              "body": "Never build SQL queries with f-strings on user input. Always pass placeholders like cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)) so values are safely escaped."
             },
             {
-              "heading": "HTML Parsing and Web Scraping",
-              "body": "Libraries like BeautifulSoup (bs4) parse HTML markup, allowing you to query elements by tags, classes, or CSS selectors to extract text, tables, and links."
+              "heading": "Consuming Web APIs (HTTP & Status Codes)",
+              "body": "Web APIs exchange JSON over HTTP. Check status codes (200 OK, 201 Created, 404 Not Found, 500 Server Error), add request timeouts, and parse responses safely."
+            },
+            {
+              "heading": "Responsible Web Scraping",
+              "body": "When extracting structured data from HTML pages with parsers like BeautifulSoup, respect site terms, rate-limit requests, and prefer official JSON APIs when available."
             }
           ],
           "examples": [
@@ -4930,28 +5228,33 @@
               "trainingAnswer": "Avoids KeyError if data is missing",
               "trainingHint": "Defaulting outer .get to {} makes chaining safe."
             }
-          ]
+          ],
+          "hasQna": true
         },
         {
           "id": "L3-05",
           "title": "Concurrency: Threads, Multiprocessing, Asyncio",
           "subtitle": "GIL, threading, multiprocessing pools & async/await event loops",
           "stageId": "stage-3",
-          "order": 17,
+          "order": 18,
           "minutes": 13,
           "overview": "Execute workloads concurrently. Understand Python's Global Interpreter Lock (GIL), choose between I/O-bound threading, CPU-bound multiprocessing, and modern non-blocking asynchronous programming with asyncio.",
           "lesson": [
             {
-              "heading": "The Global Interpreter Lock (GIL)",
-              "body": "CPython uses a mutex called the GIL to ensure only one thread executes Python bytecode at a time. Consequently, threading works well for I/O-bound tasks (network/disk waits), but does not speed up CPU-bound math."
+              "heading": "Concurrency vs Parallelism",
+              "body": "Concurrency overlaps waiting tasks (like network requests); parallelism executes CPU math across multiple processor cores simultaneously."
             },
             {
-              "heading": "Multiprocessing for CPU Workloads",
-              "body": "The multiprocessing module bypasses the GIL by spawning distinct operating system processes, each with its own Python interpreter and memory space, utilizing multi-core processors effectively."
+              "heading": "Threads for I/O-Bound Work",
+              "body": "Because Python's GIL runs one bytecode thread per interpreter process, threading shines for I/O-bound work—downloading files or querying APIs concurrently via concurrent.futures.ThreadPoolExecutor."
             },
             {
-              "heading": "Asynchronous I/O with asyncio",
-              "body": "asyncio provides single-threaded cooperative multitasking using an event loop. Define coroutines with async def and pause them cooperatively with await to handle thousands of concurrent network connections without thread overhead."
+              "heading": "Multiprocessing for CPU-Bound Work",
+              "body": "For heavy number crunching or image processing, ProcessPoolExecutor spawns separate Python processes across cores to achieve true CPU parallelism."
+            },
+            {
+              "heading": "Asyncio Coroutines (async / await)",
+              "body": "Define non-blocking coroutines with async def, pause cleanly on await operations, run them together using asyncio.gather(...), and start the event loop via asyncio.run(main())."
             }
           ],
           "examples": [
@@ -5228,7 +5531,8 @@
               "trainingAnswer": "~1 second total",
               "trainingHint": "Concurrent execution overlaps the wait times."
             }
-          ]
+          ],
+          "hasQna": true
         }
       ]
     },
@@ -5373,27 +5677,28 @@
           "title": "Specialization Foundations",
           "subtitle": "Architecture, domain tools, libraries & design patterns",
           "stageId": "stage-4",
-          "order": 18,
+          "order": 19,
           "minutes": 15,
           "overview": "Dive into your chosen specialization track. Understand the foundational design patterns, framework architecture, and industry practices that professional Python engineers rely on every day.",
           "lesson": [
             {
-              "heading": "Track Architecture & Mental Models",
-              "body": "Every specialized track builds on core Python concepts: Web development uses request/response pipelines; Data Science uses vectorized memory blocks; Automation uses process I/O and schedules; AI/ML uses mathematical weights and context windows; Security uses network protocol packets."
+              "heading": "Choosing Your Python Specialization",
+              "body": "With core Python mastered, choose a track that matches your goals: Web Backends (FastAPI/Django), Data & ML (pandas/scikit-learn), or Automation & Scripting (CLI tools and bots)."
             },
             {
-              "heading": "Production Best Practices",
-              "body": "In production, code must be maintainable, observable, and secured. Use environment variables for secrets, configure structured logging, manage package dependencies with lockfiles, and run continuous testing."
-            }
-          ],
-          "examples": [
+              "heading": "Project Structure & Configuration",
+              "body": "Separate source code, tests, and configuration cleanly into folders so projects scale cleanly from quick prototype to maintainable product."
+            },
             {
-              "title": "Domain configuration pattern",
-              "code": "config = {\"environment\": \"production\", \"track\": \"active\"}\nprint(f\"Engine ready: {config['environment']}\")",
-              "output": "Engine ready: production",
-              "explanation": "Production configurations use structured environment dictionaries."
+              "heading": "Environment Secrets & Security",
+              "body": "Never hardcode API keys, database passwords, or tokens inside .py files. Store secrets in environment variables or a git-ignored .env file."
+            },
+            {
+              "heading": "Reproducible Dependencies & Packaging",
+              "body": "Pin exact package versions in requirements.txt or pyproject.toml inside an isolated virtual environment so builds run consistently everywhere."
             }
           ],
+          "examples": [],
           "practicals": [
             {
               "id": "L4-01-q1",
@@ -5660,7 +5965,8 @@
               "trainingAnswer": "70% - NEEDS WORK",
               "trainingHint": "50 + 0 + 20 = 70%, which is below 80%."
             }
-          ]
+          ],
+          "hasQna": false
         }
       ]
     }

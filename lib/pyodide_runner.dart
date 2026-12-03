@@ -97,7 +97,7 @@ class PyodideRunner extends StatefulWidget {
 }
 
 class PyodideRunnerState extends State<PyodideRunner> {
-  late final WebViewController _controller;
+  WebViewController? _controller;
   final Completer<void> _ready = Completer<void>();
   Completer<CodeRunResult>? _pending;
   int _nextId = 0;
@@ -106,41 +106,54 @@ class PyodideRunnerState extends State<PyodideRunner> {
   @override
   void initState() {
     super.initState();
-    final controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0x00000000))
-      ..addJavaScriptChannel('EasyPython', onMessageReceived: _handleMessage)
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onNavigationRequest: (request) =>
-              request.url.startsWith('file:') ||
-                  request.url.startsWith('about:') ||
-                  request.url.startsWith('http://127.0.0.1:') ||
-                  request.url.startsWith('http://localhost:')
-              ? NavigationDecision.navigate
-              : NavigationDecision.prevent,
-        ),
-      );
-    if (controller.platform is AndroidWebViewController) {
-      final android = controller.platform as AndroidWebViewController;
-      android.setAllowFileAccess(true);
-      android.setAllowContentAccess(true);
+    if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) {
+      _initializationError =
+          'Offline WebView Python runtime runs on Android/iOS.';
+      if (!_ready.isCompleted) _ready.complete();
+      return;
     }
-    _controller = controller;
-    _startAndLoad();
+    try {
+      final controller = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0x00000000))
+        ..addJavaScriptChannel('EasyPython', onMessageReceived: _handleMessage)
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onNavigationRequest: (request) =>
+                request.url.startsWith('file:') ||
+                    request.url.startsWith('about:') ||
+                    request.url.startsWith('http://127.0.0.1:') ||
+                    request.url.startsWith('http://localhost:')
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent,
+          ),
+        );
+      if (controller.platform is AndroidWebViewController) {
+        final android = controller.platform as AndroidWebViewController;
+        android.setAllowFileAccess(true);
+        android.setAllowContentAccess(true);
+      }
+      _controller = controller;
+      _startAndLoad();
+    } on Object catch (error) {
+      _initializationError = 'Could not initialize WebView runtime: $error';
+      if (!_ready.isCompleted) _ready.complete();
+    }
   }
 
   Future<void> _startAndLoad() async {
+    final controller = _controller;
+    if (controller == null) return;
     try {
       final server = await _LocalPyodideServer.instance;
       if (!mounted) return;
-      await _controller.loadRequest(
+      await controller.loadRequest(
         Uri.parse('http://127.0.0.1:${server.port}/assets/pyodide/worker.html'),
       );
     } catch (_) {
       if (mounted) {
         try {
-          await _controller.loadFlutterAsset('assets/pyodide/worker.html');
+          await controller.loadFlutterAsset('assets/pyodide/worker.html');
         } catch (error) {
           _markInitializationFailed(
             'Could not load the offline Python runtime: $error',
@@ -175,6 +188,13 @@ class PyodideRunnerState extends State<PyodideRunner> {
     if (_initializationError case final error?) {
       return CodeRunResult(stdout: '', executionError: error);
     }
+    final controller = _controller;
+    if (controller == null) {
+      return const CodeRunResult(
+        stdout: '',
+        executionError: 'Python runtime is unavailable on this platform.',
+      );
+    }
     if (_pending != null) {
       return const CodeRunResult(
         stdout: '',
@@ -192,7 +212,7 @@ class PyodideRunnerState extends State<PyodideRunner> {
       timeout.inMilliseconds,
     ]);
     try {
-      await _controller.runJavaScript('''
+      await controller.runJavaScript('''
         (() => {
           try {
             const args = JSON.parse(${jsonEncode(payload)});
@@ -257,12 +277,16 @@ class PyodideRunnerState extends State<PyodideRunner> {
   }
 
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: 0.001,
-    child: SizedBox(
-      width: 48,
-      height: 48,
-      child: WebViewWidget(controller: _controller),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return const SizedBox.shrink();
+    return Opacity(
+      opacity: 0.001,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: WebViewWidget(controller: controller),
+      ),
+    );
+  }
 }

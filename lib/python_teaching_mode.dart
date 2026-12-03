@@ -599,7 +599,7 @@ class PythonTeachingMode {
     return 'Hey $name! Regarding your Python question$topicContext:\n\n'
         '• Use `print(f"{var=}")` to inspect values at any line.\n'
         '• Use `type(var)` whenever you suspect a string vs number mismatch.\n'
-        '• Paste your code or error message here, or ask specifically about any topic (loops, functions, classes, lists, regex, async, etc.) — or toggle **Online Lookup** for broader ecosystem answers!';
+        '• Paste your code or exact traceback here, or ask about any Python concept (loops, functions, OOP, lists, async, regex, files, or exceptions) for a full local explanation!';
   }
 
   String? _diagnoseChatError(String name, String pLower, String rawPrompt) {

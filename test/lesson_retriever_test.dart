@@ -15,12 +15,12 @@ void main() {
       final retriever = LessonRetriever.fromPack(pack, lessonGuides);
       final results = retriever.retrieve(
         'How can I show a welcome message with print?',
-        currentTaskId: 'L1-01',
+        currentTaskId: 'L1-02',
       );
 
       expect(results, isNotEmpty);
       expect(results.length, lessThanOrEqualTo(3));
-      expect(results.first.taskId, 'L1-01');
+      expect(results.first.taskId, 'L1-02');
       expect(
         results.every(
           (chunk) => chunk.text.split(RegExp(r'\s+')).length <= 120,
@@ -40,9 +40,9 @@ void main() {
         pack,
         const <String, LessonGuide>{},
       );
-      final results = retriever.retrieve('zzqxv', currentTaskId: 'L1-02');
+      final results = retriever.retrieve('zzqxv', currentTaskId: 'L1-03');
       expect(results, isNotEmpty);
-      expect(results.every((chunk) => chunk.taskId == 'L1-02'), isTrue);
+      expect(results.every((chunk) => chunk.taskId == 'L1-03'), isTrue);
     },
   );
 }

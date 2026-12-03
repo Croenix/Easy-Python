@@ -999,6 +999,14 @@ class _PythonAiSheetState extends State<_PythonAiSheet> {
   double _downloadProgress = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _tutor.tryAutoLoadLocalModel().then((loaded) {
+      if (loaded && mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
     _input.dispose();
     _scroll.dispose();

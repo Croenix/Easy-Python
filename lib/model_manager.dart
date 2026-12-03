@@ -61,6 +61,28 @@ class ModelManager {
     return File('${directory.path}${Platform.pathSeparator}${spec.fileName}');
   }
 
+  /// Checks disk for a verified downloaded model without hitting the network,
+  /// so an already-cached GGUF loads offline automatically on startup.
+  Future<(ModelSpec, File)?> findCachedModel() async {
+    for (final spec in const [ModelCatalog.standard, ModelCatalog.lowMemory]) {
+      final file = await modelFile(spec);
+      if (!await file.exists()) continue;
+      final digestFile = File('${file.path}.sha256');
+      final expected = (await digestFile.exists()
+              ? (await digestFile.readAsString()).trim()
+              : (spec.sha256 ?? ''))
+          .toLowerCase();
+      if (expected.isEmpty) {
+        return (spec, file);
+      }
+      final actual = await _sha256(file);
+      if (actual == expected) {
+        return (spec, file);
+      }
+    }
+    return null;
+  }
+
   Future<File> download(
     ModelSpec spec, {
     required void Function(double progress) onProgress,
@@ -86,6 +108,7 @@ class ModelManager {
     final expectedHash = await _remoteSha256(spec);
     var offset = await partial.exists() ? await partial.length() : 0;
     var request = await _client.getUrl(spec.downloadUri);
+    request.headers.set(HttpHeaders.userAgentHeader, 'EasyPython/1.0');
     request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
     if (offset > 0) {
       request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
@@ -95,6 +118,7 @@ class ModelManager {
       if (await partial.exists()) await partial.delete();
       offset = 0;
       request = await _client.getUrl(spec.downloadUri);
+      request.headers.set(HttpHeaders.userAgentHeader, 'EasyPython/1.0');
       request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       response = await request.close();
     }
